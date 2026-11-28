@@ -3,6 +3,10 @@ import { ClientError } from '../errors/client-error'
 import { TimeoutError } from '../utils/with-timeout'
 
 import { defaultImportLimiter, type ImportLimitScope } from './import-limit'
+import {
+  defaultImportEmailGate,
+  type ImportEmailGate
+} from './import-email-gate'
 
 export const IMPORT_JOB_OPTIONS = {
   attempts: 2,
@@ -28,9 +32,11 @@ export async function enqueueUniqueImport(
   jobId: string,
   data: { userId: string },
   platformLabel: string,
-  scope: ImportLimitScope,
+  scope: ImportLimitScope & { emailGate?: Pick<ImportEmailGate, 'assert'> },
   now: number = Date.now()
 ) {
+  await (scope.emailGate ?? defaultImportEmailGate()).assert(scope.userId)
+
   const existing = await queue.getJob(jobId)
 
   if (existing) {

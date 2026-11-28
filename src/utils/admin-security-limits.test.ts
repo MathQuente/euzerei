@@ -72,7 +72,7 @@ describe('the admin limits mirror the code that enforces them', () => {
     expect(schema).toContain('isCommonPassword(password)')
   })
 
-  it('the sign-in path still does not enforce a verified e-mail, as the protections card says', () => {
+  it('only the import request enforces a verified e-mail, as the protections card says', () => {
     const root = resolve(__dirname, '..')
     const users = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter(file => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -82,7 +82,12 @@ describe('the admin limits mirror the code that enforces them', () => {
           'requireVerifiedEmail'
         )
       )
-    expect(users.sort()).toEqual(['schemas/app-settings.schema.ts'])
+    // Quem passar a ler a chave em outro lugar (login, por exemplo) precisa mudar o texto da tela.
+    expect(users.sort()).toEqual([
+      'queues/import-email-gate.ts',
+      'schemas/app-settings.schema.ts',
+      'services/admin-security.service.ts'
+    ])
   })
 
   it('the limiter keys keep the format the screen reads', () => {
