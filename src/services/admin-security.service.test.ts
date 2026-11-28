@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { AdminSecurityService, BLOCKS_LIMIT } from './admin-security.service'
+import {
+  AdminSecurityService,
+  BLOCKS_LIMIT,
+  type SecurityEnv
+} from './admin-security.service'
 import { READ_TIMEOUT_MS } from '../utils/admin-read-limit'
 import { blockId, classifyLoginKey } from '../utils/admin-security-keys'
 import type { AuditEntryInput } from '../repositories/audit.repository'
@@ -49,6 +53,19 @@ function setup(
     ...overrides
   }
   return { service: new AdminSecurityService(store, {}), store }
+}
+
+const settingsWith = (requireVerifiedEmail: boolean) => ({
+  get: vi.fn().mockResolvedValue(requireVerifiedEmail)
+})
+
+function protectionsService(env: SecurityEnv, required = false) {
+  return new AdminSecurityService(
+    setup([]).store,
+    env,
+    { record: vi.fn() },
+    settingsWith(required) as never
+  )
 }
 
 const ipCounter = (ip: string, count: number, pttlMs = 41_000): KeyCounter => ({
@@ -327,20 +344,20 @@ describe('AdminSecurityService.sessions', () => {
 })
 
 describe('AdminSecurityService.protections', () => {
-  it('reads only presence, never the secret or the proxy value', () => {
-    const service = new AdminSecurityService(setup([]).store, {
+  it('reads only presence, never the secret or the proxy value', async () => {
+    const service = protectionsService({
       ORIGIN_SECRET: 'x'.repeat(40),
       TRUST_PROXY: '1'
     })
 
-    const result = service.protections(now)
+    const result = await service.protections(now)
 
     expect(result.originSecret).toEqual({ enabled: true })
     expect(result.trustProxy).toEqual({ enabled: true })
     expect(JSON.stringify(result)).not.toContain('xxxx')
   })
 
-  it('an unset or false value is off, like the server reads it', () => {
+  it('an unset or false value is off, like the server reads it', async () => {
     for (const env of [
       {},
       { TRUST_PROXY: 'false' },
@@ -348,9 +365,7 @@ describe('AdminSecurityService.protections', () => {
       { TRUST_PROXY: '0' },
       { TRUST_PROXY: '00' }
     ]) {
-      const result = new AdminSecurityService(setup([]).store, env).protections(
-        now
-      )
+      const result = await protectionsService(env).protections(now)
       expect(result.trustProxy.enabled).toBe(false)
       expect(result.originSecret.enabled).toBe(false)
     }
@@ -358,8 +373,8 @@ describe('AdminSecurityService.protections', () => {
 
   it.each(['true', '1', '2', '10.0.0.0/8', 'loopback'])(
     'TRUST_PROXY=%s is on, like the server reads it',
-    value => {
-      const result = new AdminSecurityService(setup([]).store, {
+    async value => {
+      const result = await protectionsService({
         TRUST_PROXY: value
       }).protections(now)
 
@@ -367,10 +382,8 @@ describe('AdminSecurityService.protections', () => {
     }
   )
 
-  it('reports the limits the code enforces', () => {
-    const result = new AdminSecurityService(setup([]).store, {}).protections(
-      now
-    )
+  it('reports the limits the code enforces', async () => {
+    const result = await protectionsService({}).protections(now)
 
     expect(result).toMatchObject({
       loginPerMinute: 3,
@@ -381,6 +394,15 @@ describe('AdminSecurityService.protections', () => {
       maxSessionsPerUser: 10
     })
   })
+
+  it.each([true, false])(
+    'says whether imports require a verified e-mail (%s), from app_settings',
+    async required => {
+      const result = await protectionsService({}, required).protections(now)
+
+      expect(result.emailVerificationRequired).toBe(required)
+    }
+  )
 })
 
 describe('AdminSecurityService: ações', () => {

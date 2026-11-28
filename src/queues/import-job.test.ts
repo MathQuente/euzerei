@@ -39,7 +39,8 @@ function limiterWith(limit: number, finishes: number[]) {
 const scope = (limiter: ImportLimiter) => ({
   userId: 'u1',
   store: 'steam' as const,
-  limiter
+  limiter,
+  emailGate: { assert: vi.fn().mockResolvedValue(undefined) }
 })
 
 const idle = () => scope(limiterWith(5, []).limiter)
@@ -268,6 +269,30 @@ describe('enqueueUniqueImport', () => {
 
     expect(remove).toHaveBeenCalledOnce()
     expect(queue.add).toHaveBeenCalledOnce()
+  })
+
+  it('refuses an unverified e-mail before touching the queue or the limit', async () => {
+    const queue = queueWith(undefined)
+    const { limiter, runs } = limiterWith(5, [])
+    const assert = vi
+      .fn()
+      .mockRejectedValue(new ClientError('Confirme seu e-mail.', 403))
+
+    await expect(
+      enqueueUniqueImport(
+        queue,
+        'j',
+        { userId: 'u1' },
+        'Steam',
+        { ...scope(limiter), emailGate: { assert } },
+        NOW
+      )
+    ).rejects.toMatchObject({ statusCode: 403 })
+
+    expect(assert).toHaveBeenCalledWith('u1')
+    expect(queue.getJob).not.toHaveBeenCalled()
+    expect(runs.completedFinishesSince).not.toHaveBeenCalled()
+    expect(queue.add).not.toHaveBeenCalled()
   })
 
   it('lets a database error surface and queues nothing', async () => {

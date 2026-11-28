@@ -23,7 +23,7 @@ export type AppSettings = {
 
 export const APP_SETTING_DEFAULTS: AppSettings = {
   signupsOpen: true,
-  requireVerifiedEmail: true,
+  requireVerifiedEmail: false,
   termsVersion: TERMS_VERSION,
   importsPerUserPerHour: 5,
   importJobTimeoutSeconds: 120,

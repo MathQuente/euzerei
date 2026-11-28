@@ -47,6 +47,6 @@ export class AdminSecurityController {
   }
 
   async protections(_request: FastifyRequest, reply: FastifyReply) {
-    return reply.send(this.adminSecurityService.protections())
+    return reply.send(await this.adminSecurityService.protections())
   }
 }

@@ -11,6 +11,7 @@ import { UserRepository } from '../repositories/users.repository'
 import { GameCacheService } from './game-cache.service'
 import { AccountLimitError, ClientError } from '../errors/client-error'
 import { steamImportQueue } from '../queues/steam-import.queue'
+import { ImportEmailGate } from '../queues/import-email-gate'
 import {
   fakePlatformService,
   FakePlatformRepository
@@ -248,6 +249,7 @@ describe('SteamService.enqueueImport', () => {
   })
 
   it('throws 409 when a job is already waiting/active', async () => {
+    vi.spyOn(ImportEmailGate.prototype, 'assert').mockResolvedValue()
     const userRepository = fakeUserRepository({
       findUserById: vi.fn().mockResolvedValue({ id: 'user-1' })
     })
@@ -260,7 +262,9 @@ describe('SteamService.enqueueImport', () => {
       platformServiceFor(userRepository)
     )
 
-    await expect(service.enqueueImport('user-1')).rejects.toThrow(ClientError)
+    await expect(service.enqueueImport('user-1')).rejects.toMatchObject({
+      statusCode: 409
+    })
   })
 })
 

@@ -5,6 +5,10 @@ import type {
 } from '../repositories/admin-security.repository'
 import { AuditService } from './audit.service'
 import {
+  appSettingsReader,
+  type AppSettingsReader
+} from './app-settings-reader'
+import {
   END_SESSION_ACTION,
   RELEASE_BLOCK_ACTION
 } from '../utils/audit-actions'
@@ -59,7 +63,8 @@ export class AdminSecurityService {
   constructor(
     private store: SecurityStore,
     private env: SecurityEnv = process.env,
-    private audit: Pick<AuditService, 'record'> = new AuditService()
+    private audit: Pick<AuditService, 'record'> = new AuditService(),
+    private settings: Pick<AppSettingsReader, 'get'> = appSettingsReader()
   ) {}
 
   async releaseBlock(id: string, actor: AdminActor) {
@@ -274,7 +279,7 @@ export class AdminSecurityService {
     }
   }
 
-  protections(now: Date = new Date()) {
+  async protections(now: Date = new Date()) {
     const secret = this.env.ORIGIN_SECRET
     const proxy = this.env.TRUST_PROXY
     return {
@@ -289,7 +294,9 @@ export class AdminSecurityService {
       },
       commonPasswordsBlocked: true,
       recentAuthMinutes: RECENT_AUTH_MINUTES,
-      emailVerificationRequired: false,
+      emailVerificationRequired: await this.settings.get(
+        'requireVerifiedEmail'
+      ),
       maxSessionsPerUser: MAX_SESSIONS_PER_USER
     }
   }
