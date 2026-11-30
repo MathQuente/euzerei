@@ -56,6 +56,8 @@ Table users {
   settingsEdits app_settings [not null]
   importRuns import_runs [not null]
   libraryEvents library_events [not null]
+  notifications notifications [not null]
+  causedNotifications notifications [not null]
   following follows [not null]
   followers follows [not null]
 }
@@ -313,6 +315,24 @@ Table library_events {
   user users [not null]
 }
 
+Table notifications {
+  id String [pk]
+  userId String [not null]
+  type NotificationType [not null]
+  dedupeKey String [not null]
+  actorId String
+  igdbId Int
+  data Json [not null]
+  readAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  user users [not null]
+  actor users
+
+  indexes {
+    (userId, dedupeKey) [unique]
+  }
+}
+
 Enum Platform {
   STEAM
   PLAYSTATION
@@ -443,6 +463,15 @@ Enum LibraryEventKind {
   REMOVED
 }
 
+Enum NotificationType {
+  IMPORT_FINISHED
+  IMPORT_FAILED
+  NEW_FOLLOWER
+  WISHLIST_RELEASED
+  REVIEW_HIDDEN
+  REVIEW_REMOVED
+}
+
 Ref: refresh_token.userId > users.id [delete: Cascade]
 
 Ref: ratings.userId > users.id [delete: Cascade]
@@ -484,3 +513,7 @@ Ref: audit_logs.actorId > users.id [delete: Set Null]
 Ref: app_settings.updatedById > users.id [delete: Set Null]
 
 Ref: library_events.userId > users.id [delete: Cascade]
+
+Ref: notifications.userId > users.id [delete: Cascade]
+
+Ref: notifications.actorId > users.id [delete: Cascade]

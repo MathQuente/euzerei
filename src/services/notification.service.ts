@@ -1,0 +1,165 @@
+import {
+  NotificationRepository,
+  type NotificationInput
+} from '../repositories/notification.repository'
+import type { ImportStore } from '../utils/import-jobs'
+import { WISHLIST_STATUS_ID } from '../utils/library-status'
+
+export const NOTIFICATIONS_PER_PAGE = 20
+const PLATFORM_OF_STORE = {
+  steam: 'STEAM',
+  psn: 'PLAYSTATION',
+  xbox: 'XBOX'
+} as const
+const RETENTION_MS = 90 * 24 * 60 * 60 * 1000
+
+export interface ImportOutcome {
+  userId: string
+  store: ImportStore
+  finishedAt: Date
+}
+
+export interface FinishedImport extends ImportOutcome {
+  /** Quando a importação entrou na fila: cobre todas as tentativas. */
+  since: Date
+  warning: boolean
+}
+
+export type MarkReadInput = { ids: string[] } | { before: string }
+
+export class NotificationService {
+  constructor(
+    private repository = new NotificationRepository(),
+    private now: () => Date = () => new Date()
+  ) {}
+
+  /**
+   * A importação chama de "atualizado" todo jogo que já existia, mudando ou
+   * não. Por isso a contagem vem do histórico, que só registra mudança de
+   * verdade. As três lojas podem importar ao mesmo tempo, então só valem os
+   * jogos com mudança na plataforma desta loja, mais os desejos novos da Steam.
+   * Sem mudança e sem erro de conta, não há o que avisar.
+   */
+  async importFinished(input: FinishedImport) {
+    await this.safely('import finished', async () => {
+      const changes = await this.repository.libraryChanges(
+        input.userId,
+        input.since
+      )
+      const platform = PLATFORM_OF_STORE[input.store]
+      const touched = new Set<number>()
+      const created = new Set<number>()
+      for (const { igdbId, entity, kind, data } of changes) {
+        const row = data as { platform?: unknown; status?: unknown }
+        if (entity === 'PLATFORM' && row.platform === platform) {
+          touched.add(igdbId)
+        }
+        if (entity === 'GAME' && kind === 'ADDED') {
+          created.add(igdbId)
+          if (input.store === 'steam' && row.status === WISHLIST_STATUS_ID) {
+            touched.add(igdbId)
+          }
+        }
+      }
+      const added = new Set([...touched].filter(id => created.has(id)))
+      const updated = new Set([...touched].filter(id => !created.has(id)))
+      if (added.size === 0 && updated.size === 0 && !input.warning) return
+
+      await this.repository.create({
+        userId: input.userId,
+        type: 'IMPORT_FINISHED',
+        dedupeKey: importKey(input),
+        data: {
+          store: input.store,
+          added: added.size,
+          updated: updated.size,
+          warning: input.warning
+        }
+      })
+    })
+  }
+
+  async importFailed(input: ImportOutcome) {
+    await this.create('import failed', {
+      userId: input.userId,
+      type: 'IMPORT_FAILED',
+      dedupeKey: importKey(input),
+      data: { store: input.store }
+    })
+  }
+
+  async newFollower(followerId: string, targetId: string) {
+    await this.create('new follower', {
+      userId: targetId,
+      type: 'NEW_FOLLOWER',
+      dedupeKey: `follow:${followerId}`,
+      actorId: followerId,
+      data: {}
+    })
+  }
+
+  async unreadCount(userId: string) {
+    const count = await this.repository.countUnread(userId, this.cutoff())
+    return { count }
+  }
+
+  async list(userId: string, cursor?: string) {
+    const cutoff = this.cutoff()
+    await this.safely('old rows removal', () =>
+      this.repository.deleteOlderThan(userId, cutoff)
+    )
+    const rows = await this.repository.findPage(
+      userId,
+      cutoff,
+      NOTIFICATIONS_PER_PAGE + 1,
+      cursor
+    )
+    const page = rows.slice(0, NOTIFICATIONS_PER_PAGE)
+
+    return {
+      items: page.map(({ readAt, createdAt, data, ...row }) => ({
+        ...row,
+        createdAt: createdAt.toISOString(),
+        read: readAt !== null,
+        data: data as Record<string, unknown>
+      })),
+      nextCursor: rows.length > NOTIFICATIONS_PER_PAGE ? page.at(-1)!.id : null
+    }
+  }
+
+  async markRead(userId: string, input: MarkReadInput) {
+    if ('ids' in input) {
+      await this.repository.markReadByIds(userId, input.ids, this.now())
+      return
+    }
+    await this.repository.markReadBefore(
+      userId,
+      new Date(input.before),
+      this.now()
+    )
+  }
+
+  private cutoff() {
+    return new Date(this.now().getTime() - RETENTION_MS)
+  }
+
+  private create(what: string, input: NotificationInput) {
+    return this.safely(what, () => this.repository.create(input))
+  }
+
+  /** Um aviso que falha nunca derruba o que o gerou. */
+  private async safely(what: string, run: () => Promise<unknown>) {
+    try {
+      await run()
+    } catch (error) {
+      console.warn(`[Notifications] ${what} failed`, {
+        error: error instanceof Error ? error.message : 'unknown error'
+      })
+    }
+  }
+}
+
+/** O id do job se repete por pessoa; o instante final distingue as execuções. */
+function importKey({ store, finishedAt }: ImportOutcome) {
+  return `import:${store}:${finishedAt.getTime()}`
+}
