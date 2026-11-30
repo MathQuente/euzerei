@@ -4,6 +4,7 @@ import { isUniqueViolation } from '../utils/prisma-errors'
 import type { ReviewReportReason } from '../database/prisma-client'
 import { UserRepository } from '../repositories/users.repository'
 import { GameCacheService } from './game-cache.service'
+import { NotificationService } from './notification.service'
 import {
   PLAYED_STATUS_ID,
   PAUSED_STATUS_ID,
@@ -19,11 +20,27 @@ const REVIEWABLE_STATUS_IDS = [
   DROPPED_STATUS_ID
 ]
 
+function ownReviewOf(review: {
+  text: string
+  updatedAt: Date
+  hiddenAt: Date | null
+}) {
+  return {
+    text: review.text,
+    updatedAt: review.updatedAt,
+    hidden: Boolean(review.hiddenAt)
+  }
+}
+
 export class ReviewService {
   constructor(
     private reviewRepository: ReviewRepository,
     private userRepository: UserRepository,
-    private gameCacheService: GameCacheService
+    private gameCacheService: GameCacheService,
+    private notifications: Pick<
+      NotificationService,
+      'forgetReview'
+    > = new NotificationService()
   ) {}
 
   private async requireUser(userId: string) {
@@ -68,7 +85,7 @@ export class ReviewService {
 
     const review = await this.reviewRepository.upsert(userId, igdbId, text)
 
-    return { review: { text: review.text, updatedAt: review.updatedAt } }
+    return { review: ownReviewOf(review) }
   }
 
   async findOwnReview(igdbId: number, userId: string) {
@@ -76,9 +93,7 @@ export class ReviewService {
 
     const review = await this.reviewRepository.findByUserGame(igdbId, userId)
 
-    return {
-      review: review ? { text: review.text, updatedAt: review.updatedAt } : null
-    }
+    return { review: review ? ownReviewOf(review) : null }
   }
 
   async deleteReview(igdbId: number, userId: string) {
@@ -88,6 +103,7 @@ export class ReviewService {
     if (!existing) throw new ClientError('Análise não encontrada.', 404)
 
     await this.reviewRepository.delete(userId, igdbId)
+    await this.notifications.forgetReview(userId, existing.id)
   }
 
   async reportReview(

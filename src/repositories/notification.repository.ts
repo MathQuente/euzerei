@@ -7,6 +7,7 @@ export interface NotificationInput {
   /** Única por pessoa: o mesmo acontecimento não gera dois avisos. */
   dedupeKey: string
   actorId?: string
+  igdbId?: number
   data: Prisma.InputJsonObject
 }
 
@@ -42,6 +43,22 @@ export class NotificationRepository {
     await prisma.notification.createMany({
       data: [input],
       skipDuplicates: true
+    })
+  }
+
+  /** Apaga os avisos da mesma origem e grava o novo, de uma vez. */
+  async replaceByKeyPrefix(prefix: string, input: NotificationInput) {
+    await prisma.$transaction([
+      prisma.notification.deleteMany({
+        where: { userId: input.userId, dedupeKey: { startsWith: prefix } }
+      }),
+      prisma.notification.createMany({ data: [input], skipDuplicates: true })
+    ])
+  }
+
+  async deleteByKeyPrefix(userId: string, prefix: string) {
+    await prisma.notification.deleteMany({
+      where: { userId, dedupeKey: { startsWith: prefix } }
     })
   }
 

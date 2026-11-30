@@ -1,4 +1,5 @@
 import { prisma } from '../database/db'
+import { mainReportReason, reasonReportsWhere } from '../utils/review-reason'
 
 export interface ReviewActionAudit {
   actorId: string
@@ -15,6 +16,7 @@ export class AdminReviewActionsRepository {
       where: { id },
       select: {
         id: true,
+        userId: true,
         igdbId: true,
         hiddenAt: true,
         user: { select: { userName: true } }
@@ -25,17 +27,29 @@ export class AdminReviewActionsRepository {
     const [game, reports] = await prisma.$transaction([
       prisma.gameCache.findUnique({
         where: { igdbId: review.igdbId },
-        select: { name: true }
+        select: { name: true, slug: true, coverUrl: true }
       }),
       prisma.reviewReport.count({ where: { reviewId: id } })
     ])
+    // Só a categoria, nunca quem denunciou.
+    const reasons = await prisma.reviewReport.groupBy({
+      by: ['reason'],
+      where: reasonReportsWhere(id, review.hiddenAt),
+      _count: { _all: true }
+    })
 
     return {
       id: review.id,
+      userId: review.userId,
       igdbId: review.igdbId,
       hidden: review.hiddenAt !== null,
       handle: review.user.userName,
       gameName: game?.name ?? null,
+      slug: game?.slug ?? null,
+      coverUrl: game?.coverUrl ?? null,
+      reason: mainReportReason(
+        reasons.map(row => ({ reason: row.reason, count: row._count._all }))
+      ),
       reports
     }
   }

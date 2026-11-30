@@ -476,6 +476,7 @@ Enum NotificationType {
   WISHLIST_RELEASED
   REVIEW_HIDDEN
   REVIEW_REMOVED
+  REVIEW_RESTORED
 }
 
 Ref: refresh_token.userId > users.id [delete: Cascade]
