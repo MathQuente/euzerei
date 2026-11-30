@@ -1027,7 +1027,8 @@ describe('IGDBService.getReleaseInfoWithDatesByIds', () => {
       {
         id: 1,
         first_release_date: 1798675200,
-        release_dates: [{ date: 1798675200, date_format: 2 }]
+        release_dates: [{ date: 1798675200, date_format: 2 }],
+        game_status: 4
       },
       { id: 2 }
     ])
@@ -1040,9 +1041,14 @@ describe('IGDBService.getReleaseInfoWithDatesByIds', () => {
     )
     expect(info.get(1)).toEqual({
       releaseDate: 1798675200,
-      releaseDates: [{ date: 1798675200, date_format: 2 }]
+      releaseDates: [{ date: 1798675200, date_format: 2 }],
+      gameStatus: 4
     })
-    expect(info.get(2)).toEqual({ releaseDate: null, releaseDates: undefined })
+    expect(info.get(2)).toEqual({
+      releaseDate: null,
+      releaseDates: undefined,
+      gameStatus: null
+    })
   })
 })
 

@@ -21,6 +21,7 @@ import { psnRoutes } from './routes/psn'
 import { xboxRoutes } from './routes/xbox'
 import { followRoutes } from './routes/follow'
 import { notificationRoutes } from './routes/notifications'
+import { wishlistReleaseJob } from './jobs/wishlist-release.job'
 import { panelAuthRoutes } from './routes/panel-auth'
 import { adminRoutes } from './routes/admin'
 import { completionSuggestionRoutes } from './routes/completion-suggestions'
@@ -81,17 +82,20 @@ export class Server {
       startPsnImportWorker(),
       startXboxImportWorker()
     ]
-    this.initGracefulShutdown(workers)
+    const dailyJob = wishlistReleaseJob()
+    this.initGracefulShutdown(workers, () => dailyJob?.stop())
 
     await this.app.listen({
       port: Server.port,
       host: Server.host
     })
     console.log(`🚀 Server running on http://${Server.host}:${Server.port}`)
+    dailyJob?.start()
   }
 
   private static initGracefulShutdown(
-    workers: Array<{ close: () => Promise<unknown> }>
+    workers: Array<{ close: () => Promise<unknown> }>,
+    stopJobs: () => void
   ) {
     const configuredDelay = Number(process.env.SHUTDOWN_TIMEOUT_MS)
     closeWithGrace(
@@ -102,7 +106,10 @@ export class Server {
       async ({ err }) => {
         if (err) console.error('Shutting down after error:', err)
         await shutdown({
-          before: [() => getAdminCatalogRunService().stopAll()],
+          before: [
+            async () => stopJobs(),
+            () => getAdminCatalogRunService().stopAll()
+          ],
           app: this.app,
           workers,
           connections: [

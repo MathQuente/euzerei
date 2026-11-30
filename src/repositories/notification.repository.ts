@@ -72,6 +72,14 @@ export class NotificationRepository {
     })
   }
 
+  /** Limpeza diária, de todas as contas. */
+  async deleteAllOlderThan(cutoff: Date) {
+    const { count } = await prisma.notification.deleteMany({
+      where: { createdAt: { lt: cutoff } }
+    })
+    return count
+  }
+
   async markReadByIds(userId: string, ids: string[], readAt: Date) {
     await prisma.notification.updateMany({
       where: { userId, id: { in: ids }, readAt: null, OR: FROM_ACTIVE_ACTOR },

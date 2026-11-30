@@ -545,6 +545,7 @@ export class IGDBService {
       {
         releaseDate: number | null
         releaseDates?: { date?: number; date_format?: number }[]
+        gameStatus: number | null
       }
     >
   > {
@@ -554,6 +555,7 @@ export class IGDBService {
       {
         releaseDate: number | null
         releaseDates?: { date?: number; date_format?: number }[]
+        gameStatus: number | null
       }
     >()
 
@@ -561,12 +563,14 @@ export class IGDBService {
       const chunk = unique.slice(i, i + this.EXTERNAL_GAMES_BATCH_SIZE)
       const results = await this.request<IGDBGame[]>(
         'games',
-        `where id = (${chunk.join(',')}); fields id,first_release_date,release_dates.date,release_dates.date_format; limit ${chunk.length};`
+        `where id = (${chunk.join(',')}); fields id,first_release_date,release_dates.date,release_dates.date_format,game_status; limit ${chunk.length};`
       )
       for (const row of results) {
         info.set(row.id, {
           releaseDate: this.toCacheReleaseDate(row.first_release_date),
-          releaseDates: row.release_dates
+          releaseDates: row.release_dates,
+          gameStatus:
+            typeof row.game_status === 'number' ? row.game_status : null
         })
       }
     }
