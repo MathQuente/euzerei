@@ -3,6 +3,7 @@ import {
   type NotificationInput
 } from '../repositories/notification.repository'
 import type { ImportStore } from '../utils/import-jobs'
+import type { ReviewReportReason } from '../database/prisma-client'
 import { WISHLIST_STATUS_ID } from '../utils/library-status'
 
 export const NOTIFICATIONS_PER_PAGE = 20
@@ -23,6 +24,16 @@ export interface FinishedImport extends ImportOutcome {
   /** Quando a importação entrou na fila: cobre todas as tentativas. */
   since: Date
   warning: boolean
+}
+
+export interface ReviewNotice {
+  reviewId: string
+  userId: string
+  igdbId: number
+  name: string
+  slug: string | null
+  coverUrl: string | null
+  reason?: ReviewReportReason
 }
 
 export type MarkReadInput = { ids: string[] } | { before: string }
@@ -98,6 +109,39 @@ export class NotificationService {
     })
   }
 
+  async reviewHidden(notice: ReviewNotice, at: Date = this.now()) {
+    await this.replaceReviewNotice(
+      notice,
+      'REVIEW_HIDDEN',
+      `hidden:${at.getTime()}`,
+      notice.reason
+    )
+  }
+
+  async reviewRestored(notice: ReviewNotice, at: Date = this.now()) {
+    await this.replaceReviewNotice(
+      notice,
+      'REVIEW_RESTORED',
+      `restored:${at.getTime()}`
+    )
+  }
+
+  async reviewRemoved(notice: ReviewNotice) {
+    await this.replaceReviewNotice(
+      notice,
+      'REVIEW_REMOVED',
+      'removed',
+      notice.reason
+    )
+  }
+
+  /** O autor apagou a análise: o que se disse sobre ela perdeu o sentido. */
+  async forgetReview(userId: string, reviewId: string) {
+    await this.safely('review cleanup', () =>
+      this.repository.deleteByKeyPrefix(userId, reviewKeyPrefix(reviewId))
+    )
+  }
+
   async unreadCount(userId: string) {
     const count = await this.repository.countUnread(userId, this.cutoff())
     return { count }
@@ -143,6 +187,25 @@ export class NotificationService {
     return new Date(this.now().getTime() - NOTIFICATION_RETENTION_MS)
   }
 
+  /** O sino mostra só a situação atual de cada análise. */
+  private replaceReviewNotice(
+    { reviewId, userId, igdbId, name, slug, coverUrl }: ReviewNotice,
+    type: 'REVIEW_HIDDEN' | 'REVIEW_RESTORED' | 'REVIEW_REMOVED',
+    event: string,
+    reason?: ReviewReportReason
+  ) {
+    const prefix = reviewKeyPrefix(reviewId)
+    return this.safely('review moderation', () =>
+      this.repository.replaceByKeyPrefix(prefix, {
+        userId,
+        type,
+        dedupeKey: `${prefix}${event}`,
+        igdbId,
+        data: { igdbId, name, slug, coverUrl, ...(reason && { reason }) }
+      })
+    )
+  }
+
   private create(what: string, input: NotificationInput) {
     return this.safely(what, () => this.repository.create(input))
   }
@@ -157,6 +220,10 @@ export class NotificationService {
       })
     }
   }
+}
+
+function reviewKeyPrefix(reviewId: string) {
+  return `review:${reviewId}:`
 }
 
 /** O id do job se repete por pessoa; o instante final distingue as execuções. */

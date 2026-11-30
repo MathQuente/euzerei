@@ -11,6 +11,8 @@ const CUTOFF = new Date('2026-09-11T12:00:00.000Z')
 function fakeRepository(overrides: Record<string, unknown> = {}) {
   return {
     create: vi.fn().mockResolvedValue(undefined),
+    replaceByKeyPrefix: vi.fn().mockResolvedValue(undefined),
+    deleteByKeyPrefix: vi.fn().mockResolvedValue(undefined),
     countUnread: vi.fn().mockResolvedValue(3),
     findPage: vi.fn().mockResolvedValue([]),
     deleteOlderThan: vi.fn().mockResolvedValue(undefined),
@@ -184,6 +186,90 @@ describe('NotificationService', () => {
     await expect(
       service.newFollower('follower-1', 'target-1')
     ).resolves.toBeUndefined()
+  })
+
+  describe('moderation', () => {
+    const notice = {
+      reviewId: 'rv-1',
+      userId: 'author-1',
+      igdbId: 7,
+      name: 'Hades II',
+      slug: 'hades-ii',
+      coverUrl: null,
+      reason: 'SPOILER' as const
+    }
+    const data = {
+      igdbId: 7,
+      name: 'Hades II',
+      slug: 'hades-ii',
+      coverUrl: null
+    }
+
+    it.each([
+      ['reviewHidden', 'REVIEW_HIDDEN', `review:rv-1:hidden:${NOW.getTime()}`],
+      ['reviewRemoved', 'REVIEW_REMOVED', 'review:rv-1:removed']
+    ] as const)(
+      '%s replaces the earlier notices of the same review',
+      async (method, type, dedupeKey) => {
+        const { service, repository } = build()
+
+        if (method === 'reviewHidden') await service.reviewHidden(notice, NOW)
+        else await service.reviewRemoved(notice)
+
+        expect(repository.replaceByKeyPrefix).toHaveBeenCalledWith(
+          'review:rv-1:',
+          {
+            userId: 'author-1',
+            type,
+            dedupeKey,
+            igdbId: 7,
+            data: { ...data, reason: 'SPOILER' }
+          }
+        )
+      }
+    )
+
+    it('says a review is back without repeating the reason', async () => {
+      const { service, repository } = build()
+
+      await service.reviewRestored(notice, NOW)
+
+      expect(repository.replaceByKeyPrefix.mock.calls[0][1]).toMatchObject({
+        type: 'REVIEW_RESTORED',
+        dedupeKey: `review:rv-1:restored:${NOW.getTime()}`,
+        data
+      })
+      expect(
+        repository.replaceByKeyPrefix.mock.calls[0][1].data
+      ).not.toHaveProperty('reason')
+    })
+
+    it('forgets the notices of a review without ever throwing', async () => {
+      const { service, repository } = build()
+
+      await service.forgetReview('author-1', 'rv-1')
+      expect(repository.deleteByKeyPrefix).toHaveBeenCalledWith(
+        'author-1',
+        'review:rv-1:'
+      )
+
+      repository.deleteByKeyPrefix.mockRejectedValue(new Error('db'))
+      await expect(
+        service.forgetReview('author-1', 'rv-1')
+      ).resolves.toBeUndefined()
+    })
+
+    it('leaves the reason out when nobody reported, and never throws', async () => {
+      const { service, repository } = build()
+
+      await service.reviewHidden({ ...notice, reason: undefined }, NOW)
+      expect(
+        repository.replaceByKeyPrefix.mock.calls[0][1].data
+      ).not.toHaveProperty('reason')
+
+      repository.replaceByKeyPrefix.mockRejectedValue(new Error('db'))
+      await expect(service.reviewRemoved(notice)).resolves.toBeUndefined()
+    })
   })
 
   it('counts unread only within the last 90 days', async () => {

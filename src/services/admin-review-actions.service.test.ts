@@ -6,7 +6,11 @@ import { AdminReviewActionsService } from './admin-review-actions.service'
 const ACTOR = { actorId: 'admin-1', ip: '10.0.0.1' }
 const TARGET = {
   id: 'rv-1',
+  userId: 'author-1',
   igdbId: 7,
+  slug: 'hades-ii',
+  coverUrl: 'https://images.igdb.com/x.jpg',
+  reason: 'SPOILER' as const,
   hidden: false,
   handle: 'anon_9',
   gameName: 'Hades II',
@@ -30,11 +34,17 @@ function build(
     markFailed: vi.fn().mockResolvedValue({}),
     ...audit
   }
+  const notifications = {
+    reviewHidden: vi.fn().mockResolvedValue(undefined),
+    reviewRestored: vi.fn().mockResolvedValue(undefined),
+    reviewRemoved: vi.fn().mockResolvedValue(undefined)
+  }
   const service = new AdminReviewActionsService(
     repository as never,
-    strictAudit as never
+    strictAudit as never,
+    notifications
   )
-  return { service, repository, strictAudit }
+  return { service, repository, strictAudit, notifications }
 }
 
 const auditArg = (mock: unknown) =>
@@ -218,5 +228,87 @@ describe('removeReview', () => {
       service.removeReview('x', 'anon_9', ACTOR)
     ).rejects.toMatchObject({ statusCode: 404 })
     expect(strictAudit.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('aviso ao autor', () => {
+  const NOTICE = {
+    reviewId: 'rv-1',
+    userId: 'author-1',
+    igdbId: 7,
+    name: 'Hades II',
+    slug: 'hades-ii',
+    coverUrl: 'https://images.igdb.com/x.jpg',
+    reason: 'SPOILER'
+  }
+  const NOW = new Date('2026-12-10T12:00:00Z')
+
+  it('ocultar avisa com o motivo, depois de gravado', async () => {
+    const { service, repository, notifications } = build()
+
+    await service.hide('rv-1', ACTOR, NOW)
+
+    expect(notifications.reviewHidden).toHaveBeenCalledWith(NOTICE, NOW)
+    expect(repository.hide.mock.invocationCallOrder[0]).toBeLessThan(
+      notifications.reviewHidden.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('reexibir avisa que voltou', async () => {
+    const { service, notifications } = build()
+
+    await service.restore('rv-1', ACTOR, NOW)
+
+    expect(notifications.reviewRestored).toHaveBeenCalledWith(NOTICE, NOW)
+  })
+
+  it('remover avisa depois de apagar', async () => {
+    const { service, repository, notifications } = build()
+
+    await service.removeReview('rv-1', 'anon_9', ACTOR)
+
+    expect(notifications.reviewRemoved).toHaveBeenCalledWith(NOTICE)
+    expect(repository.deleteReview.mock.invocationCallOrder[0]).toBeLessThan(
+      notifications.reviewRemoved.mock.invocationCallOrder[0]
+    )
+  })
+
+  it.each(['hide', 'restore'] as const)(
+    '%s sem mudança (outra requisição já fez) não avisa',
+    async method => {
+      const { service, notifications } = build({
+        [method]: vi.fn().mockResolvedValue(false)
+      })
+
+      await service[method]('rv-1', ACTOR)
+
+      expect(notifications.reviewHidden).not.toHaveBeenCalled()
+      expect(notifications.reviewRestored).not.toHaveBeenCalled()
+    }
+  )
+
+  it('manter não avisa e remoção que falha também não', async () => {
+    const { service, notifications } = build({
+      deleteReview: vi.fn().mockRejectedValue(new Error('boom'))
+    })
+
+    await service.dismiss('rv-1', ACTOR)
+    await expect(service.removeReview('rv-1', 'anon_9', ACTOR)).rejects.toThrow(
+      'boom'
+    )
+
+    for (const mock of Object.values(notifications)) {
+      expect(mock).not.toHaveBeenCalled()
+    }
+  })
+
+  it('um jogo fora do cache é chamado de "Jogo #id"', async () => {
+    const { service, notifications } = build({
+      findTarget: vi.fn().mockResolvedValue({ ...TARGET, gameName: null })
+    })
+
+    await service.hide('rv-1', ACTOR, NOW)
+
+    expect(notifications.reviewHidden.mock.calls[0][0].name).toBe('Jogo #7')
   })
 })

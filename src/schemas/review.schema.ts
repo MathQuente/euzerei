@@ -8,9 +8,11 @@ export const ReviewBodySchema = z.object({
   text: z.string().trim().min(1).max(2000)
 })
 
+/** A própria análise; `hidden` diz ao autor que ela foi ocultada. */
 const ReviewSchema = z.object({
   text: z.string(),
-  updatedAt: z.date()
+  updatedAt: z.date(),
+  hidden: z.boolean()
 })
 
 export const UpsertReviewResponseSchema = z.object({

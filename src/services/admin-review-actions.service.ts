@@ -12,6 +12,7 @@ import {
 } from '../utils/audit-actions'
 import { isRecordNotFound } from '../utils/prisma-errors'
 import { logError } from '../utils/respond-unavailable'
+import { NotificationService } from './notification.service'
 
 export interface ReviewActionActor {
   actorId: string
@@ -33,8 +34,27 @@ export class AdminReviewActionsService {
     private strictAudit: Pick<
       AuditRepository,
       'create' | 'markFailed'
-    > = new AuditRepository()
+    > = new AuditRepository(),
+    private notifications: Pick<
+      NotificationService,
+      'reviewHidden' | 'reviewRestored' | 'reviewRemoved'
+    > = new NotificationService()
   ) {}
+
+  /** O que o autor precisa saber; nunca o texto da review nem quem denunciou. */
+  private noticeOf(
+    target: Awaited<ReturnType<AdminReviewActionsService['requireTarget']>>
+  ) {
+    return {
+      reviewId: target.id,
+      userId: target.userId,
+      igdbId: target.igdbId,
+      name: target.gameName ?? `Jogo #${target.igdbId}`,
+      slug: target.slug,
+      coverUrl: target.coverUrl,
+      reason: target.reason
+    }
+  }
 
   private async requireTarget(id: string) {
     const target = await this.repository.findTarget(id)
@@ -73,10 +93,13 @@ export class AdminReviewActionsService {
           `Saiu da página do jogo; ${reportsText(closed)} ${closed === 1 ? 'fechada' : 'fechadas'}. O autor continua vendo a dele.`
       )
     )
+    if (changed) {
+      await this.notifications.reviewHidden(this.noticeOf(target), now)
+    }
     return { changed }
   }
 
-  async restore(id: string, actor: ReviewActionActor) {
+  async restore(id: string, actor: ReviewActionActor, now: Date = new Date()) {
     const target = await this.requireTarget(id)
     const changed = await this.repository.restore(
       id,
@@ -87,6 +110,9 @@ export class AdminReviewActionsService {
         () => 'Voltou à página do jogo. As denúncias decididas não reabrem.'
       )
     )
+    if (changed) {
+      await this.notifications.reviewRestored(this.noticeOf(target), now)
+    }
     return { changed }
   }
 
@@ -130,6 +156,7 @@ export class AdminReviewActionsService {
       throw error
     }
 
+    await this.notifications.reviewRemoved(this.noticeOf(target))
     return { deleted: true }
   }
 
