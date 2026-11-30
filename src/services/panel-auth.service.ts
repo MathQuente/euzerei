@@ -5,6 +5,11 @@ import { CacheRepository } from '../repositories/cache.repository'
 import { AuditService } from './audit.service'
 import { AuthService, revokedAccessTokenKey } from './auth.service'
 import { PANEL_TOKEN_TTL, passwordFingerprint } from '../utils/panel-token'
+import { markPanelSessionsRevoked } from '../utils/session-revocation'
+import {
+  PANEL_PASSWORD_ACTION,
+  PANEL_SESSIONS_ACTION
+} from '../utils/audit-actions'
 import { logError } from '../utils/respond-unavailable'
 import { LoginAttemptRecorder } from './login-attempt-recorder'
 
@@ -14,7 +19,10 @@ const UNAVAILABLE_MESSAGE =
 
 export class PanelAuthService {
   constructor(
-    private authService: Pick<AuthService, 'validateUser'>,
+    private authService: Pick<
+      AuthService,
+      'validateUser' | 'changePasswordFromPanel'
+    >,
     private adminRepository: AdminRepository,
     private jwt: JWT,
     private cacheRepository: CacheRepository,
@@ -107,6 +115,65 @@ export class PanelAuthService {
       actorId: userId,
       action: 'Saiu do painel',
       area: 'SYSTEM',
+      ip
+    })
+  }
+
+  async changePassword(
+    token: string,
+    userId: string,
+    input: { currentPassword: string; newPassword: string },
+    ip: string
+  ) {
+    const { passwordHash, sessionsRevoked } =
+      await this.authService.changePasswordFromPanel(userId, input)
+
+    await this.recordOwnAction(PANEL_PASSWORD_ACTION, userId, ip)
+
+    if (!sessionsRevoked) {
+      throw new ClientError(
+        'A senha foi alterada, mas não foi possível encerrar todas as sessões. Entre de novo com a senha nova.',
+        503
+      )
+    }
+
+    return { token: this.reissue(token, userId, passwordHash) }
+  }
+
+  /** Marca só do painel: as sessões do app continuam. Quem pediu recebe um token novo, posterior à marca. */
+  async revokeOtherSessions(token: string, userId: string, ip: string) {
+    const admin = await this.adminRepository.findById(userId)
+    if (!admin) throw new ClientError('Conta não encontrada.', 404)
+
+    try {
+      await markPanelSessionsRevoked(this.cacheRepository, userId)
+    } catch (error) {
+      logError('[Panel] revoking other sessions failed', error)
+      throw new ClientError(UNAVAILABLE_MESSAGE, 503)
+    }
+
+    await this.recordOwnAction(PANEL_SESSIONS_ACTION, userId, ip)
+
+    return { token: this.reissue(token, userId, admin.password) }
+  }
+
+  /** Token novo com o MESMO vencimento do atual: nenhuma destas ações renova a sessão. */
+  private reissue(currentToken: string, userId: string, passwordHash: string) {
+    const { exp } = this.jwt.decode(currentToken) as { exp: number }
+    const remaining = Math.max(1, exp - Math.floor(Date.now() / 1000))
+    return this.jwt.sign(
+      { userId, tokenType: 'panel', pv: passwordFingerprint(passwordHash) },
+      { expiresIn: `${remaining}s` }
+    )
+  }
+
+  private async recordOwnAction(action: string, userId: string, ip: string) {
+    const admin = await this.adminRepository.findById(userId).catch(() => null)
+    await this.auditService.record({
+      actorId: userId,
+      action,
+      area: 'SYSTEM',
+      target: admin ? `@${admin.userName}` : null,
       ip
     })
   }

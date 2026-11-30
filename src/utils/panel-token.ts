@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 
-export const PANEL_TOKEN_TTL = '8h'
+const PANEL_TOKEN_HOURS = 8
+export const PANEL_TOKEN_TTL = `${PANEL_TOKEN_HOURS}h`
+export const PANEL_TOKEN_TTL_SECONDS = PANEL_TOKEN_HOURS * 60 * 60
 
 export function readBearerToken(header: string | undefined): string | null {
   if (!header) return null

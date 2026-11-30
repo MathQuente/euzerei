@@ -824,26 +824,76 @@ export class AuthService {
 
     await this.assertCurrentCredentials(user, input.currentPassword)
 
-    if (user.hasPassword) {
-      if (await bcrypt.compare(input.newPassword, user.password)) {
-        throw new ClientError('A nova senha precisa ser diferente da atual.')
-      }
-      await this.cacheRepository.del(passwordChangeFailuresKey(userId))
-    }
-
-    const lowered = input.newPassword.toLowerCase()
-    const loweredEmail = user.email.toLowerCase()
-    if (lowered === loweredEmail || lowered === loweredEmail.split('@')[0]) {
-      throw new ClientError('A senha não pode ser igual ao email.')
-    }
-
-    const hashedPassword = await bcrypt.hash(input.newPassword, BCRYPT_COST)
-    await this.authRepository.updatePassword(userId, hashedPassword)
+    await this.replacePassword(user, input.newPassword)
 
     await this.revokeAllSessions(userId)
     const tokens = await this.generateTokens(userId)
     await this.recentAuthService.mark(userId)
 
+    this.notifyPasswordChanged(user)
+
+    return { ...tokens, wasSet: !user.hasPassword }
+  }
+
+  /**
+   * Troca de senha pedida no painel: as mesmas regras da troca no app, sem criar sessão do app. A senha atual é
+   * sempre exigida (o login do painel marca a conta como recente, então a exceção de conta sem senha não vale).
+   * Se a revogação falhar depois de a senha já ter mudado, devolve `sessionsRevoked: false`.
+   */
+  async changePasswordFromPanel(
+    userId: string,
+    input: { currentPassword: string; newPassword: string }
+  ) {
+    const user = await this.authRepository.findPasswordState(userId)
+    if (!user) throw new ClientError('Conta não encontrada.', 404)
+    if (!user.hasPassword) {
+      throw new ClientError('Defina uma senha pelo app antes.', 409)
+    }
+
+    await this.assertCurrentCredentials(user, input.currentPassword)
+    const passwordHash = await this.replacePassword(user, input.newPassword)
+
+    let sessionsRevoked = true
+    try {
+      await this.revokeAllSessions(userId)
+    } catch (error) {
+      sessionsRevoked = false
+      logError('[PanelPasswordChange] session revocation failed', error)
+    }
+
+    this.notifyPasswordChanged(user)
+
+    return { passwordHash, sessionsRevoked }
+  }
+
+  private async replacePassword(
+    user: {
+      id: string
+      email: string
+      password: string
+      hasPassword: boolean
+    },
+    newPassword: string
+  ) {
+    if (user.hasPassword) {
+      if (await bcrypt.compare(newPassword, user.password)) {
+        throw new ClientError('A nova senha precisa ser diferente da atual.')
+      }
+      await this.cacheRepository.del(passwordChangeFailuresKey(user.id))
+    }
+
+    const lowered = newPassword.toLowerCase()
+    const loweredEmail = user.email.toLowerCase()
+    if (lowered === loweredEmail || lowered === loweredEmail.split('@')[0]) {
+      throw new ClientError('A senha não pode ser igual ao email.')
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_COST)
+    await this.authRepository.updatePassword(user.id, hashedPassword)
+    return hashedPassword
+  }
+
+  private notifyPasswordChanged(user: { email: string; hasPassword: boolean }) {
     this.sendInBackground('PasswordChange', () =>
       this.emailService.sendPasswordChangedEmail(
         user.email,
@@ -851,8 +901,6 @@ export class AuthService {
         user.hasPassword
       )
     )
-
-    return { ...tokens, wasSet: !user.hasPassword }
   }
 
   private async readPendingEmailChange(userId: string) {

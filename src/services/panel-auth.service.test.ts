@@ -20,7 +20,7 @@ import type { AuditService } from './audit.service'
 
 const PASSWORD_HASH = '$2b$12$hash-of-the-admin-password'
 
-const authService = { validateUser: vi.fn() }
+const authService = { changePasswordFromPanel: vi.fn(), validateUser: vi.fn() }
 const adminRepository = { findById: vi.fn() }
 const cache = { set: vi.fn() }
 const audit = { record: vi.fn() }
@@ -62,6 +62,9 @@ beforeEach(() => {
     user: { id: 'admin-1', userName: 'dono' }
   })
   adminRepository.findById.mockReset().mockResolvedValue(adminRow())
+  authService.changePasswordFromPanel
+    .mockReset()
+    .mockResolvedValue({ passwordHash: 'hash-novo', sessionsRevoked: true })
   cache.set.mockReset().mockResolvedValue(undefined)
   audit.record.mockReset().mockResolvedValue(undefined)
   attempts.create.mockReset().mockResolvedValue(undefined)
@@ -312,5 +315,117 @@ describe('PanelAuthService.profile', () => {
     adminRepository.findById.mockResolvedValue(null)
 
     await expect(service.profile('admin-1')).resolves.toBeNull()
+  })
+})
+
+function currentToken() {
+  return app.jwt.sign(
+    { userId: 'admin-1', tokenType: 'panel', pv: 'antigo' },
+    { expiresIn: '90m' }
+  )
+}
+
+const claimsOf = (token: string) =>
+  app.jwt.verify<{
+    userId: string
+    tokenType: string
+    pv: string
+    iat: number
+    exp: number
+  }>(token)
+
+describe('PanelAuthService.changePassword', () => {
+  const input = {
+    currentPassword: 'senha-atual-1',
+    newPassword: 'uma-senha-nova-forte'
+  }
+
+  it('answers a token for the new password with the SAME expiry, and audits without secrets', async () => {
+    const token = currentToken()
+
+    const result = await service.changePassword(
+      token,
+      'admin-1',
+      input,
+      '10.0.0.1'
+    )
+
+    const claims = claimsOf(result.token)
+    expect(claims).toMatchObject({
+      userId: 'admin-1',
+      tokenType: 'panel',
+      pv: passwordFingerprint('hash-novo')
+    })
+    expect(Math.abs(claims.exp - claimsOf(token).exp)).toBeLessThanOrEqual(1)
+    expect(audit.record).toHaveBeenCalledWith({
+      actorId: 'admin-1',
+      action: 'Trocou a senha pelo painel',
+      area: 'SYSTEM',
+      target: '@dono',
+      ip: '10.0.0.1'
+    })
+    expect(JSON.stringify(audit.record.mock.calls)).not.toContain('senha-')
+  })
+
+  it('answers no token and audits nothing when the change is refused', async () => {
+    authService.changePasswordFromPanel.mockRejectedValue(
+      new ClientError('A senha atual está incorreta.')
+    )
+
+    await expect(
+      service.changePassword(currentToken(), 'admin-1', input, '10.0.0.1')
+    ).rejects.toMatchObject({ statusCode: 400 })
+    expect(audit.record).not.toHaveBeenCalled()
+  })
+
+  it('audits and answers 503 when the sessions could not be revoked', async () => {
+    authService.changePasswordFromPanel.mockResolvedValue({
+      passwordHash: 'hash-novo',
+      sessionsRevoked: false
+    })
+
+    await expect(
+      service.changePassword(currentToken(), 'admin-1', input, '10.0.0.1')
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      message: expect.stringContaining('A senha foi alterada')
+    })
+    expect(audit.record).toHaveBeenCalledOnce()
+  })
+})
+
+describe('PanelAuthService.revokeOtherSessions', () => {
+  it('marks only the panel for as long as the token lives and keeps the same expiry', async () => {
+    const token = currentToken()
+
+    const result = await service.revokeOtherSessions(
+      token,
+      'admin-1',
+      '10.0.0.1'
+    )
+
+    expect(cache.set).toHaveBeenCalledOnce()
+    const [key, mark, ttl] = cache.set.mock.calls[0]
+    expect(key).toBe('panel-sessions-revoked-at:admin-1')
+    expect(ttl).toBe(8 * 60 * 60 + 60)
+    const claims = claimsOf(result.token)
+    expect(claims.iat).toBeGreaterThanOrEqual(mark as number)
+    expect(Math.abs(claims.exp - claimsOf(token).exp)).toBeLessThanOrEqual(1)
+    expect(claims.pv).toBe(passwordFingerprint(PASSWORD_HASH))
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'Encerrou as outras sessões do painel'
+      })
+    )
+  })
+
+  it('answers 503 and audits nothing when Redis is down', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    cache.set.mockRejectedValue(new Error('redis down'))
+
+    await expect(
+      service.revokeOtherSessions(currentToken(), 'admin-1', '10.0.0.1')
+    ).rejects.toMatchObject({ statusCode: 503 })
+    expect(audit.record).not.toHaveBeenCalled()
   })
 })

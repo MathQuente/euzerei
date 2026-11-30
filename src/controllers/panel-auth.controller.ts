@@ -28,6 +28,34 @@ export class PanelAuthController {
     return reply.status(204).send()
   }
 
+  async changePassword(request: FastifyRequest, reply: FastifyReply) {
+    const token = readBearerToken(request.headers.authorization)
+    if (!token) return respondUnauthorized(reply)
+
+    const body = AuthSchema.PanelPasswordBodySchema.parse(request.body)
+    const result = await this.panelAuthService.changePassword(
+      token,
+      request.user.userId,
+      body,
+      request.ip
+    )
+
+    return reply.send(result)
+  }
+
+  async revokeOtherSessions(request: FastifyRequest, reply: FastifyReply) {
+    const token = readBearerToken(request.headers.authorization)
+    if (!token) return respondUnauthorized(reply)
+
+    const result = await this.panelAuthService.revokeOtherSessions(
+      token,
+      request.user.userId,
+      request.ip
+    )
+
+    return reply.send(result)
+  }
+
   async me(request: FastifyRequest, reply: FastifyReply) {
     const profile = await this.panelAuthService.profile(request.user.userId)
     if (!profile) return respondUnauthorized(reply)
