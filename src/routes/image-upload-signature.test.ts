@@ -90,7 +90,7 @@ describe('POST /users/image-upload-signature', () => {
       'uploadPreset'
     ])
     expect(body.folder).toBe('images')
-    expect(body.publicId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(body.publicId).toMatch(/^user-a-[0-9a-f-]{36}$/)
     expect(body.signature).toMatch(/^[0-9a-f]{40}$/)
     expect(response.body).not.toContain('topsecret')
   })

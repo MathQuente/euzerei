@@ -42,6 +42,10 @@ describe('CloudinaryService', () => {
         'https://res.cloudinary.com/mycloud/image/upload/c_fill,w_200/abc123.png'
       ],
       [
+        'a percent-encoded id',
+        'https://res.cloudinary.com/mycloud/image/upload/v1/images%2Fabc123.png'
+      ],
+      [
         'a malformed percent escape',
         'https://res.cloudinary.com/mycloud/image/upload/v1/images/%E0%A4%A.png'
       ],
@@ -95,15 +99,15 @@ describe('CloudinaryService', () => {
       vi.restoreAllMocks()
     })
 
-    it('signs the fixed folder, formats, preset, timestamp and a server id', () => {
-      const result = CloudinaryService.createUploadSignature()
+    it('signs the fixed folder, formats, preset, timestamp and an owned id', () => {
+      const result = CloudinaryService.createUploadSignature('user-1')
 
       expect(result).toEqual({
         cloudName: 'mycloud',
         apiKey: 'key',
         timestamp: 1_700_000_000,
         folder: 'images',
-        publicId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        publicId: expect.stringMatching(/^user-1-[0-9a-f-]{36}$/),
         allowedFormats: 'jpg,png,webp,gif',
         uploadPreset: 'signed_preset',
         signature: createHash('sha1')
@@ -123,14 +127,14 @@ describe('CloudinaryService', () => {
     ])('answers 503 when %s is missing', name => {
       vi.stubEnv(name, '')
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      expect(() => CloudinaryService.createUploadSignature()).toThrow(
+      expect(() => CloudinaryService.createUploadSignature('user-1')).toThrow(
         expect.objectContaining({ statusCode: 503 })
       )
     })
 
     it('gives each signature its own id', () => {
-      const first = CloudinaryService.createUploadSignature()
-      const second = CloudinaryService.createUploadSignature()
+      const first = CloudinaryService.createUploadSignature('user-1')
+      const second = CloudinaryService.createUploadSignature('user-1')
       expect(first.publicId).not.toBe(second.publicId)
       expect(first.signature).not.toBe(second.signature)
     })

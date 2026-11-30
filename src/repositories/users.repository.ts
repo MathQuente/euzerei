@@ -1,3 +1,4 @@
+import { escapeLike } from '../utils/escape-like'
 import { toHandleSearch } from '../utils/user-handle'
 import { Console, Platform, Prisma, Status } from '../database/prisma-client'
 import { prisma } from '../database/db'
@@ -202,19 +203,24 @@ export class UserRepository {
     })
   }
 
-  async findImageUrlsInUse(urls: string[]) {
+  async findImageUrlsInUse(publicIds: string[]) {
     const rows = await prisma.user.findMany({
       where: {
-        OR: [{ profilePicture: { in: urls } }, { userBanner: { in: urls } }]
+        // O Prisma não escapa `%` nem `_` no `contains`.
+        OR: publicIds
+          .map(escapeLike)
+          .flatMap(pattern => [
+            { profilePicture: { contains: pattern } },
+            { userBanner: { contains: pattern } }
+          ])
       },
       select: { profilePicture: true, userBanner: true }
     })
-    const inUse = new Set<string>()
-    for (const row of rows) {
-      if (row.profilePicture) inUse.add(row.profilePicture)
-      if (row.userBanner) inUse.add(row.userBanner)
-    }
-    return urls.filter(url => inUse.has(url))
+    return rows.flatMap(row =>
+      [row.profilePicture, row.userBanner].filter(
+        (url): url is string => url !== null
+      )
+    )
   }
 
   async findUserById(userId: string) {

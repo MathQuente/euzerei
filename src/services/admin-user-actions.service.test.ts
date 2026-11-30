@@ -299,7 +299,7 @@ describe('deleteAccount', () => {
     repository.findTarget.mockResolvedValue(target({ profilePicture: photo }))
     cloudinary.isConfigured.mockReturnValue(true)
     cloudinary.publicIdFromUrl.mockReturnValue('foto')
-    images.findImageUrlsInUse.mockResolvedValue([photo])
+    images.findImageUrlsInUse.mockResolvedValue([photo.replace('/v1/', '/v7/')])
 
     await service.deleteAccount('u1', 'kenzo', ACTOR)
 

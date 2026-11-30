@@ -194,7 +194,7 @@ export class AdminUserActionsService {
     }
     await destroyOwnedImages(
       [target.profilePicture, target.userBanner],
-      urls => this.images.findImageUrlsInUse(urls),
+      publicIds => this.images.findImageUrlsInUse(publicIds),
       error => logError('[Admin] image of deleted user not removed', error)
     )
   }

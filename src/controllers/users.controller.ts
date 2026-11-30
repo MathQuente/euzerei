@@ -31,10 +31,12 @@ export class UserController {
   }
 
   async createImageUploadSignature(
-    _request: FastifyRequest,
+    request: FastifyRequest,
     reply: FastifyReply
   ) {
-    return reply.status(200).send(CloudinaryService.createUploadSignature())
+    return reply
+      .status(200)
+      .send(CloudinaryService.createUploadSignature(request.user.userId))
   }
 
   async deleteUser(request: FastifyRequest, reply: FastifyReply) {
