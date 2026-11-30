@@ -4,7 +4,10 @@ import fastifyCookie from '@fastify/cookie'
 import fastifyCors from '@fastify/cors'
 import { AuthRepository } from './repositories/auth.repository'
 import { AuthService, revokedAccessTokenKey } from './services/auth.service'
-import { sessionsRevokedAtKey } from './utils/session-revocation'
+import {
+  panelSessionsRevokedAtKey,
+  sessionsRevokedAtKey
+} from './utils/session-revocation'
 import { CacheRepository } from './repositories/cache.repository'
 import { clearAuthCookies, setAccessTokenCookie } from './utils/auth-cookies'
 import { logError, respondUnavailable } from './utils/respond-unavailable'
@@ -53,18 +56,22 @@ function verifyAccessCookie(request: FastifyRequest) {
 }
 
 /**
- * Lê as duas marcas de revogação num comando só: a do token e a da conta (`sessionsRevokedAt`).
- * Eram dois GET por requisição autenticada.
+ * Lê as marcas de revogação num comando só: a do token e as da conta (`markKeys`). Com mais de uma marca,
+ * vale a mais recente. Eram vários GET por requisição autenticada.
  */
 async function readRevocation(
   token: string,
-  userId: string
-): Promise<{ tokenRevoked: boolean; revokedAt: unknown }> {
-  const [revokedToken, revokedAt] = await cacheRepository.mget([
+  markKeys: string[]
+): Promise<{ tokenRevoked: boolean; revokedAt: number | undefined }> {
+  const [revokedToken, ...marks] = await cacheRepository.mget([
     revokedAccessTokenKey(token),
-    sessionsRevokedAtKey(userId)
+    ...markKeys
   ])
-  return { tokenRevoked: revokedToken !== null, revokedAt }
+  const times = marks.filter((mark): mark is number => typeof mark === 'number')
+  return {
+    tokenRevoked: revokedToken !== null,
+    revokedAt: times.length > 0 ? Math.max(...times) : undefined
+  }
 }
 
 async function isSessionRevoked(request: FastifyRequest): Promise<boolean> {
@@ -72,9 +79,11 @@ async function isSessionRevoked(request: FastifyRequest): Promise<boolean> {
   if (!accessToken) return true
 
   const { userId, iat } = request.user as { userId: string; iat?: number }
-  const { tokenRevoked, revokedAt } = await readRevocation(accessToken, userId)
+  const { tokenRevoked, revokedAt } = await readRevocation(accessToken, [
+    sessionsRevokedAtKey(userId)
+  ])
   if (tokenRevoked) return true
-  return typeof revokedAt === 'number' && (iat ?? 0) < revokedAt
+  return revokedAt !== undefined && (iat ?? 0) < revokedAt
 }
 
 interface PanelTokenPayload {
@@ -88,12 +97,12 @@ async function isPanelTokenRevoked(
   token: string,
   payload: PanelTokenPayload
 ): Promise<boolean> {
-  const { tokenRevoked, revokedAt } = await readRevocation(
-    token,
-    payload.userId
-  )
+  const { tokenRevoked, revokedAt } = await readRevocation(token, [
+    sessionsRevokedAtKey(payload.userId),
+    panelSessionsRevokedAtKey(payload.userId)
+  ])
   if (tokenRevoked) return true
-  return typeof revokedAt === 'number' && (payload.iat ?? 0) < revokedAt
+  return revokedAt !== undefined && (payload.iat ?? 0) < revokedAt
 }
 
 export class Jwt {

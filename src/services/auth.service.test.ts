@@ -592,6 +592,7 @@ describe('AuthService.loginWithGoogle', () => {
     const cache = fakeCache()
     cache.set
       .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('redis down'))
     const authRepository = fakeAuthRepository({
       findUserByGoogleId: vi.fn().mockResolvedValue(null),
@@ -1826,6 +1827,106 @@ describe('AuthService.changePassword', () => {
       recentAuth
     }
   }
+
+  describe('from the panel', () => {
+    const input = {
+      currentPassword: 'senha-atual-1',
+      newPassword: NEW_PASSWORD
+    }
+
+    it('changes the password, drops the app sessions and creates none', async () => {
+      const { service, updatePassword, deleteTokensByUserId, cache, ...rest } =
+        await build({ hasPassword: true })
+
+      const result = await service.changePasswordFromPanel('user-1', input)
+
+      const [, hash] = updatePassword.mock.calls[0]
+      expect(result).toEqual({ passwordHash: hash, sessionsRevoked: true })
+      expect(await bcrypt.compare(NEW_PASSWORD, hash)).toBe(true)
+      expect(deleteTokensByUserId).toHaveBeenCalledWith('user-1')
+      const keys = vi.mocked(cache.set).mock.calls.map(call => call[0])
+      expect(keys).toContain('sessions-revoked-at:user-1')
+      expect(keys).toContain('panel-sessions-revoked-at:user-1')
+      expect(rest.recentAuth.mark).not.toHaveBeenCalled()
+      await vi.waitFor(() =>
+        expect(rest.emailService.sendPasswordChangedEmail).toHaveBeenCalledWith(
+          'a@a.com',
+          expect.any(String),
+          true
+        )
+      )
+    })
+
+    it('refuses a wrong current password with 400 and counts it', async () => {
+      const { service, updatePassword, cache } = await build({
+        hasPassword: true
+      })
+
+      await expect(
+        service.changePasswordFromPanel('user-1', {
+          ...input,
+          currentPassword: 'errada'
+        })
+      ).rejects.toMatchObject({ statusCode: 400 })
+      expect(updatePassword).not.toHaveBeenCalled()
+      expect(cache.increment).toHaveBeenCalledWith(
+        'password-change-failures:user-1',
+        900
+      )
+    })
+
+    it('answers 429 after too many failures', async () => {
+      const { service, updatePassword } = await build(
+        { hasPassword: true },
+        { failures: 5 }
+      )
+
+      await expect(
+        service.changePasswordFromPanel('user-1', input)
+      ).rejects.toMatchObject({ statusCode: 429 })
+      expect(updatePassword).not.toHaveBeenCalled()
+    })
+
+    it('never skips the current password for an account without one', async () => {
+      const { service, updatePassword } = await build(
+        { hasPassword: false },
+        { recent: true }
+      )
+
+      await expect(
+        service.changePasswordFromPanel('user-1', input)
+      ).rejects.toMatchObject({ statusCode: 409 })
+      expect(updatePassword).not.toHaveBeenCalled()
+    })
+
+    it('refuses the current password as the new one', async () => {
+      const { service, updatePassword } = await build({ hasPassword: true })
+
+      await expect(
+        service.changePasswordFromPanel('user-1', {
+          currentPassword: 'senha-atual-1',
+          newPassword: 'senha-atual-1'
+        })
+      ).rejects.toThrow('A nova senha precisa ser diferente da atual.')
+      expect(updatePassword).not.toHaveBeenCalled()
+    })
+
+    it('reports a revocation failure after the password has changed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { service, updatePassword, cache, emailService } = await build({
+        hasPassword: true
+      })
+      vi.mocked(cache.set).mockRejectedValue(new Error('redis down'))
+
+      const result = await service.changePasswordFromPanel('user-1', input)
+
+      expect(result.sessionsRevoked).toBe(false)
+      expect(updatePassword).toHaveBeenCalledOnce()
+      await vi.waitFor(() =>
+        expect(emailService.sendPasswordChangedEmail).toHaveBeenCalled()
+      )
+    })
+  })
 
   it('rejects a wrong current password and counts the failure apart from login', async () => {
     const { service, updatePassword, cache } = await build({

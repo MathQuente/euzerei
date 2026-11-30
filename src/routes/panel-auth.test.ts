@@ -6,7 +6,9 @@ import { errorHandler } from '../error-handler'
 const panelAuthService = vi.hoisted(() => ({
   login: vi.fn(),
   logout: vi.fn(),
-  profile: vi.fn()
+  profile: vi.fn(),
+  changePassword: vi.fn(),
+  revokeOtherSessions: vi.fn()
 }))
 
 vi.mock('../services/panel-auth.service', () => ({
@@ -14,6 +16,8 @@ vi.mock('../services/panel-auth.service', () => ({
     login = panelAuthService.login
     logout = panelAuthService.logout
     profile = panelAuthService.profile
+    changePassword = panelAuthService.changePassword
+    revokeOtherSessions = panelAuthService.revokeOtherSessions
   }
 }))
 
@@ -57,6 +61,8 @@ beforeEach(() => {
   panelAuthService.login.mockReset()
   panelAuthService.logout.mockReset().mockResolvedValue(undefined)
   panelAuthService.profile.mockReset()
+  panelAuthService.changePassword.mockReset()
+  panelAuthService.revokeOtherSessions.mockReset()
 })
 
 afterEach(() => vi.restoreAllMocks())
@@ -153,6 +159,115 @@ describe('POST /panel/auth/logout', () => {
 
     expect(response.statusCode).toBe(204)
     expect(panelAuthService.logout).toHaveBeenCalledWith(
+      'panel-token',
+      'admin-1',
+      expect.any(String)
+    )
+  })
+})
+
+describe.each(['/admin/me/password', '/admin/me/sessions/revoke-others'])(
+  'POST %s',
+  url => {
+    it('requires the admin guard, before validating anything', async () => {
+      const { app } = await buildApp(denyAll)
+
+      const response = await app.inject({ method: 'POST', url, payload: {} })
+
+      expect(response.statusCode).toBe(401)
+      expect(panelAuthService.changePassword).not.toHaveBeenCalled()
+      expect(panelAuthService.revokeOtherSessions).not.toHaveBeenCalled()
+    })
+  }
+)
+
+describe('POST /admin/me/password', () => {
+  const headers = { authorization: 'Bearer panel-token' }
+  const payload = {
+    currentPassword: 'senha-atual-1',
+    newPassword: 'uma-senha-nova-forte'
+  }
+
+  it('is limited to 10 requests in 15 minutes per user', async () => {
+    const { routes } = await buildApp(allowAdmin)
+
+    const route = routes.find(r => r.url === '/admin/me/password')
+
+    expect(route?.config?.rateLimit).toMatchObject({
+      max: 10,
+      timeWindow: '15 minutes'
+    })
+  })
+
+  it('passes the Bearer token and the body on and answers the new token', async () => {
+    const { app } = await buildApp(allowAdmin)
+    panelAuthService.changePassword.mockResolvedValue({ token: 'novo' })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/me/password',
+      headers,
+      payload
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ token: 'novo' })
+    expect(panelAuthService.changePassword).toHaveBeenCalledWith(
+      'panel-token',
+      'admin-1',
+      payload,
+      expect.any(String)
+    )
+  })
+
+  it.each([
+    ['without the current password', { newPassword: 'uma-senha-nova-forte' }],
+    ['with a short new password', { ...payload, newPassword: 'curta' }],
+    ['with a common new password', { ...payload, newPassword: 'password123' }]
+  ])('answers 400 %s', async (_label, body) => {
+    const { app } = await buildApp(allowAdmin)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/me/password',
+      headers,
+      payload: body
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(panelAuthService.changePassword).not.toHaveBeenCalled()
+  })
+
+  it('answers a generic 500 when the service fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { app } = await buildApp(allowAdmin)
+    panelAuthService.changePassword.mockRejectedValue(new Error('segredo'))
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/me/password',
+      headers,
+      payload
+    })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.body).not.toContain('segredo')
+  })
+})
+
+describe('POST /admin/me/sessions/revoke-others', () => {
+  it('answers the token of the session that asked', async () => {
+    const { app } = await buildApp(allowAdmin)
+    panelAuthService.revokeOtherSessions.mockResolvedValue({ token: 'novo' })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/me/sessions/revoke-others',
+      headers: { authorization: 'Bearer panel-token' }
+    })
+
+    expect(response.json()).toEqual({ token: 'novo' })
+    expect(panelAuthService.revokeOtherSessions).toHaveBeenCalledWith(
       'panel-token',
       'admin-1',
       expect.any(String)

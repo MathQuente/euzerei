@@ -100,7 +100,8 @@ describe('suspend', () => {
 
     expect(result).toEqual({ changed: true })
     // depois do commit a marca é regravada: cobre o token emitido entre a primeira marca e o commit
-    expect(order).toEqual(['revoke', 'suspend', 'revoke'])
+    // cada marca são duas gravações: a do app e a do painel
+    expect(order).toEqual(['revoke', 'revoke', 'suspend', 'revoke', 'revoke'])
     expect(cache.set).toHaveBeenCalledWith(
       'sessions-revoked-at:u1',
       expect.any(Number),
@@ -138,10 +139,11 @@ describe('suspend', () => {
   it('regravar a marca depois do commit falha: a suspensão vale e o erro é só registrado', async () => {
     cache.set
       .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('redis down'))
 
     expect(await service.suspend('u1', ACTOR)).toEqual({ changed: true })
-    expect(cache.set).toHaveBeenCalledTimes(2)
+    expect(cache.set).toHaveBeenCalledTimes(3)
   })
 
   it('corrida: outra requisição suspendeu primeiro, changed false', async () => {
@@ -201,7 +203,14 @@ describe('deleteAccount', () => {
     expect(await service.deleteAccount('u1', 'kenzo', ACTOR)).toEqual({
       deleted: true
     })
-    expect(order).toEqual(['audit', 'revoke', 'delete', 'revoke'])
+    expect(order).toEqual([
+      'audit',
+      'revoke',
+      'revoke',
+      'delete',
+      'revoke',
+      'revoke'
+    ])
     expect(strictAudit.create).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'Excluiu a conta',

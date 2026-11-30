@@ -43,7 +43,10 @@ vi.mock('./repositories/admin.repository', () => ({
 
 import { Jwt } from './jwt'
 import { revokedAccessTokenKey } from './services/auth.service'
-import { sessionsRevokedAtKey } from './utils/session-revocation'
+import {
+  panelSessionsRevokedAtKey,
+  sessionsRevokedAtKey
+} from './utils/session-revocation'
 import { passwordFingerprint } from './utils/panel-token'
 
 const PASSWORD_HASH = '$2b$12$hash-of-the-admin-password'
@@ -291,6 +294,52 @@ describe('app.authenticateAdmin', () => {
     })
 
     expect(response.statusCode).toBe(401)
+  })
+
+  it('rejects a token older than the panel mark, even with the app mark expired', async () => {
+    const mark = Math.floor(Date.now() / 1000) + 60
+    cache.get.mockImplementation(async (key: string) =>
+      key === panelSessionsRevokedAtKey('admin-1') ? mark : null
+    )
+
+    const response = await app.inject({
+      url: '/admin-only',
+      headers: bearer(panelToken())
+    })
+
+    expect(response.statusCode).toBe(401)
+  })
+
+  it('accepts a token issued after both marks', async () => {
+    const past = Math.floor(Date.now() / 1000) - 60
+    cache.get.mockImplementation(async (key: string) =>
+      key === panelSessionsRevokedAtKey('admin-1') ||
+      key === sessionsRevokedAtKey('admin-1')
+        ? past
+        : null
+    )
+
+    const response = await app.inject({
+      url: '/admin-only',
+      headers: bearer(panelToken())
+    })
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('keeps the app session when only the panel mark is set', async () => {
+    cache.get.mockImplementation(async (key: string) =>
+      key === panelSessionsRevokedAtKey('admin-1')
+        ? Math.floor(Date.now() / 1000) + 60
+        : null
+    )
+
+    const response = await app.inject({
+      url: '/private',
+      headers: { cookie: `accessToken=${accessToken()}` }
+    })
+
+    expect(response.statusCode).toBe(200)
   })
 
   it('answers 503 when the revocation check cannot be made, instead of failing open', async () => {

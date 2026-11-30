@@ -10,6 +10,7 @@ import { adminSecurityRoutes } from './admin-security'
 import { adminReviewsRoutes } from './admin-reviews'
 import { adminHealthRoutes } from './admin-health'
 import { adminImportsRoutes, adminQueuesRoutes } from './admin-imports'
+import { userRateLimit } from '../utils/user-rate-limit'
 
 export async function adminRoutes(app: FastifyInstance) {
   app.addHook('onRequest', app.authenticateAdmin)
@@ -20,6 +21,20 @@ export async function adminRoutes(app: FastifyInstance) {
     .withTypeProvider<ZodTypeProvider>()
     .get('/me', async (request, reply) =>
       panelAuthController.me(request, reply)
+    )
+
+  app.withTypeProvider<ZodTypeProvider>().post(
+    '/me/password',
+    {
+      config: { rateLimit: userRateLimit('panel-password', 10, '15 minutes') }
+    },
+    async (request, reply) => panelAuthController.changePassword(request, reply)
+  )
+
+  app
+    .withTypeProvider<ZodTypeProvider>()
+    .post('/me/sessions/revoke-others', async (request, reply) =>
+      panelAuthController.revokeOtherSessions(request, reply)
     )
 
   app.register(adminHealthRoutes, { prefix: '/health' })
