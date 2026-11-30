@@ -529,5 +529,15 @@ model Notification {
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt])
   @@index([actorId])
+  @@index([createdAt])
   @@map("notifications")
+}
+
+// Última execução de cada rotina diária (ver `jobs/daily-scheduler.ts`).
+model JobRun {
+  name      String    @id
+  lastDay   String?   @map("last_day")
+  claimedAt DateTime? @map("claimed_at")
+
+  @@map("job_runs")
 }

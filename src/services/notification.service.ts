@@ -11,7 +11,7 @@ const PLATFORM_OF_STORE = {
   psn: 'PLAYSTATION',
   xbox: 'XBOX'
 } as const
-const RETENTION_MS = 90 * 24 * 60 * 60 * 1000
+export const NOTIFICATION_RETENTION_MS = 90 * 24 * 60 * 60 * 1000
 
 export interface ImportOutcome {
   userId: string
@@ -140,7 +140,7 @@ export class NotificationService {
   }
 
   private cutoff() {
-    return new Date(this.now().getTime() - RETENTION_MS)
+    return new Date(this.now().getTime() - NOTIFICATION_RETENTION_MS)
   }
 
   private create(what: string, input: NotificationInput) {

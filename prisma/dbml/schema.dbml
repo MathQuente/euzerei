@@ -333,6 +333,12 @@ Table notifications {
   }
 }
 
+Table job_runs {
+  name String [pk]
+  lastDay String
+  claimedAt DateTime
+}
+
 Enum Platform {
   STEAM
   PLAYSTATION
