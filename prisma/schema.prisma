@@ -68,6 +68,7 @@ model User {
   auditLogs             AuditLog[]
   settingsEdits         AppSetting[]
   importRuns            ImportRun[]
+  libraryEvents         LibraryEvent[]
 
   following Follow[] @relation("FollowFollower")
   followers Follow[] @relation("FollowFollowing")
@@ -467,4 +468,35 @@ model AppSetting {
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("app_settings")
+}
+
+enum LibraryEventEntity {
+  GAME
+  PLATFORM
+  STATS
+  ACCOUNT_HOURS
+}
+
+enum LibraryEventKind {
+  BASELINE
+  ADDED
+  CHANGED
+  REMOVED
+}
+
+// Histórico da biblioteca, só recebe linhas. Quem grava são os gatilhos do
+// Postgres (migration add_library_events), nunca o código.
+model LibraryEvent {
+  id         BigInt             @id @default(autoincrement())
+  userId     String             @map("user_id")
+  igdbId     Int                @map("igdb_id")
+  entity     LibraryEventEntity
+  kind       LibraryEventKind
+  rowId      String             @map("row_id")
+  data       Json
+  occurredAt DateTime           @default(dbgenerated("timezone('utc'::text, clock_timestamp())")) @map("occurred_at")
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+  @@map("library_events")
 }

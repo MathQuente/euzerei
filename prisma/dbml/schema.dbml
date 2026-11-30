@@ -55,6 +55,7 @@ Table users {
   auditLogs audit_logs [not null]
   settingsEdits app_settings [not null]
   importRuns import_runs [not null]
+  libraryEvents library_events [not null]
   following follows [not null]
   followers follows [not null]
 }
@@ -300,6 +301,18 @@ Table app_settings {
   updatedBy users
 }
 
+Table library_events {
+  id BigInt [pk, increment]
+  userId String [not null]
+  igdbId Int [not null]
+  entity LibraryEventEntity [not null]
+  kind LibraryEventKind [not null]
+  rowId String [not null]
+  data Json [not null]
+  occurredAt DateTime [not null]
+  user users [not null]
+}
+
 Enum Platform {
   STEAM
   PLAYSTATION
@@ -416,6 +429,20 @@ Enum LoginOutcome {
   SUSPENDED
 }
 
+Enum LibraryEventEntity {
+  GAME
+  PLATFORM
+  STATS
+  ACCOUNT_HOURS
+}
+
+Enum LibraryEventKind {
+  BASELINE
+  ADDED
+  CHANGED
+  REMOVED
+}
+
 Ref: refresh_token.userId > users.id [delete: Cascade]
 
 Ref: ratings.userId > users.id [delete: Cascade]
@@ -455,3 +482,5 @@ Ref: import_runs.userId > users.id [delete: Set Null]
 Ref: audit_logs.actorId > users.id [delete: Set Null]
 
 Ref: app_settings.updatedById > users.id [delete: Set Null]
+
+Ref: library_events.userId > users.id [delete: Cascade]
