@@ -8,6 +8,9 @@ const PUBLIC_ID_PREFIX = 'images/'
 const VERSION_SEGMENT = /^v\d+$/
 const UPLOAD_FOLDER = 'images'
 const UPLOAD_ALLOWED_FORMATS = 'jpg,png,webp,gif'
+/** What follows the owner prefix in the path of a freshly uploaded asset. */
+const UPLOADED_FILE =
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|gif)$/
 
 export type UploadSignature = {
   cloudName: string
@@ -40,7 +43,7 @@ export class CloudinaryService {
     )
   }
 
-  static createUploadSignature(): UploadSignature {
+  static createUploadSignature(ownerId: string): UploadSignature {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME
     const apiKey = process.env.CLOUDINARY_API_KEY
     const apiSecret = process.env.CLOUDINARY_API_SECRET
@@ -52,8 +55,9 @@ export class CloudinaryService {
 
     // The id is signed, so one signature authorizes one asset: replaying it
     // targets the same id (the preset has overwrite off) instead of creating
-    // a new asset each time.
-    const publicId = randomUUID()
+    // a new asset each time. The owner prefix is what lets a profile accept
+    // only images uploaded by that same account.
+    const publicId = `${ownerId}-${randomUUID()}`
     const timestamp = Math.floor(Date.now() / 1000)
     const signature = signUpload(
       {
@@ -76,6 +80,26 @@ export class CloudinaryService {
       uploadPreset,
       signature
     }
+  }
+
+  /**
+   * Only the URL an upload returns: no transformation segment (each one would
+   * be a new derived asset) and only the formats the signature allows.
+   */
+  static isUploadedBy(rawUrl: string, ownerId: string): boolean {
+    if (this.publicIdFromUrl(rawUrl) === null) return false
+    const [, , , version, folder, file, ...rest] = new URL(rawUrl).pathname
+      .split('/')
+      .filter(Boolean)
+    const prefix = `${ownerId}-`
+    return (
+      rest.length === 0 &&
+      VERSION_SEGMENT.test(version) &&
+      folder === UPLOAD_FOLDER &&
+      file !== undefined &&
+      file.startsWith(prefix) &&
+      UPLOADED_FILE.test(file.slice(prefix.length))
+    )
   }
 
   static publicIdFromUrl(rawUrl: string): string | null {
@@ -103,13 +127,11 @@ export class CloudinaryService {
     const idSegments = segments.slice(versionIndex + 1)
     if (idSegments.length === 0) return null
 
-    let decoded: string
-    try {
-      decoded = decodeURIComponent(idSegments.join('/'))
-    } catch {
-      return null
-    }
-    const withoutExtension = decoded.replace(/\.[A-Za-z0-9]+$/, '')
+    // Our ids never need escaping, and an escaped spelling of one would slip
+    // past the text search that protects images other accounts still use.
+    const path = idSegments.join('/')
+    if (path.includes('%')) return null
+    const withoutExtension = path.replace(/\.[A-Za-z0-9]+$/, '')
     return withoutExtension.startsWith(PUBLIC_ID_PREFIX)
       ? withoutExtension
       : null

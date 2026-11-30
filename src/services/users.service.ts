@@ -10,6 +10,7 @@ import { FollowRepository } from '../repositories/follow.repository'
 import { FavoriteGameRow, PaginatedUserGameRow } from '../types/user'
 import { IGDBService } from './igdb.service'
 import { destroyOwnedImages } from '../utils/owned-images'
+import { CloudinaryService } from './cloudinary.service'
 import { GameCacheService } from './game-cache.service'
 import { UserGamePlatformRepository } from '../repositories/user-game-platform.repository'
 import { CacheRepository } from '../repositories/cache.repository'
@@ -140,6 +141,18 @@ export class UserService {
     ])
 
     return { user }
+  }
+
+  /** Uma imagem nova só entra se foi esta conta que a enviou. */
+  private assertOwnImage(
+    userId: string,
+    next: string | null | undefined,
+    current: string | null
+  ) {
+    if (!next || next === current) return
+    if (!CloudinaryService.isUploadedBy(next, userId)) {
+      throw new ClientError('Envie a imagem pela tela de perfil.', 400)
+    }
   }
 
   private destroyOwnedImages(urls: (string | null | undefined)[]) {
@@ -828,6 +841,8 @@ export class UserService {
 
   async update(userId: string, data: UpdateUserDTO) {
     const existing = await this.requireUser(userId)
+    this.assertOwnImage(userId, data.profilePicture, existing.profilePicture)
+    this.assertOwnImage(userId, data.userBanner, existing.userBanner)
 
     let user
     try {

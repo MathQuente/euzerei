@@ -1930,6 +1930,10 @@ describe('UserService.delete', () => {
   })
 })
 
+function imageUrl(publicId: string) {
+  return `https://res.cloudinary.com/mycloud/image/upload/v9/${publicId}.jpg`
+}
+
 describe('UserService.delete image cleanup', () => {
   const PHOTO =
     'https://res.cloudinary.com/mycloud/image/upload/v1/images/photo.png'
@@ -1945,7 +1949,9 @@ describe('UserService.delete image cleanup', () => {
       .mockResolvedValue({ id: 'user-1', userName: 'someone' })
     const findImageUrlsInUse = vi
       .fn()
-      .mockImplementation(async (urls: string[]) => (inUse ? urls : []))
+      .mockImplementation(async (ids: string[]) =>
+        inUse ? ids.map(imageUrl) : []
+      )
     const service = new UserService(
       fakeUserRepository({
         findUserById: vi.fn().mockResolvedValue({ id: 'user-1', ...user }),
@@ -2081,24 +2087,21 @@ describe('UserService.delete image cleanup', () => {
 describe('UserService.update image cleanup', () => {
   const OLD_PHOTO =
     'https://res.cloudinary.com/mycloud/image/upload/v1/images/old.png'
-  const NEW_PHOTO =
-    'https://res.cloudinary.com/mycloud/image/upload/v2/images/new.png'
+  const NEW_ID = 'images/user-1-0b8f6f0e-1111-4222-8333-944455556666'
+  const NEW_PHOTO = `https://res.cloudinary.com/mycloud/image/upload/v2/${NEW_ID}.png`
+  const VICTIM_ID = 'images/user-2-0b8f6f0e-1111-4222-8333-944455556666'
   const OLD_BANNER =
     'https://res.cloudinary.com/mycloud/image/upload/v1/images/banner.png'
 
   function build(
     current: { profilePicture: string | null; userBanner: string | null },
-    inUse: boolean | ((url: string) => boolean) = false
+    inUse: boolean | string[] = false
   ) {
     const updateUser = vi.fn().mockResolvedValue({ id: 'user-1' })
     const findImageUrlsInUse = vi
       .fn()
-      .mockImplementation(async (urls: string[]) =>
-        typeof inUse === 'function'
-          ? urls.filter(url => inUse(url))
-          : inUse
-            ? urls
-            : []
+      .mockImplementation(async (ids: string[]) =>
+        Array.isArray(inUse) ? inUse : inUse ? ids.map(imageUrl) : []
       )
     const service = new UserService(
       fakeUserRepository({
@@ -2186,7 +2189,7 @@ describe('UserService.update image cleanup', () => {
     const destroy = vi.spyOn(CloudinaryService, 'destroy').mockResolvedValue()
     const { service } = build(
       { profilePicture: OLD_PHOTO, userBanner: OLD_PHOTO },
-      url => url === OLD_PHOTO
+      [OLD_PHOTO]
     )
 
     await service.update('user-1', { profilePicture: NEW_PHOTO })
@@ -2233,6 +2236,103 @@ describe('UserService.update image cleanup', () => {
       service.update('user-1', { profilePicture: NEW_PHOTO })
     ).rejects.toThrow('db down')
     expect(destroy).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'the exact url',
+      `https://res.cloudinary.com/mycloud/image/upload/v2/${VICTIM_ID}.png`
+    ],
+    [
+      'another version and extension',
+      `https://res.cloudinary.com/mycloud/image/upload/v1/${VICTIM_ID}.jpg`
+    ],
+    [
+      'a percent-encoded id',
+      `https://res.cloudinary.com/mycloud/image/upload/v1/images%2Fuser-1-0b8f6f0e-1111-4222-8333-944455556666.png`
+    ],
+    [
+      'an id without an owner',
+      'https://res.cloudinary.com/mycloud/image/upload/v1/images/old-victim.png'
+    ],
+    [
+      'an own prefix followed by another path',
+      `https://res.cloudinary.com/mycloud/image/upload/v1/${NEW_ID}/v2/x.png`
+    ],
+    [
+      'another cloud',
+      `https://res.cloudinary.com/other/image/upload/v1/${NEW_ID}.png`
+    ],
+    ['a provider avatar', 'https://lh3.googleusercontent.com/a/abc'],
+    [
+      'an own file with a transformation',
+      `https://res.cloudinary.com/mycloud/image/upload/w_4000,h_4000/v2/${NEW_ID}.png`
+    ],
+    [
+      'an own file in a format that upload does not allow',
+      `https://res.cloudinary.com/mycloud/image/upload/v2/${NEW_ID}.pdf`
+    ]
+  ])('refuses a new image given as %s', async (_label, url) => {
+    for (const field of ['profilePicture', 'userBanner'] as const) {
+      const { service, updateUser } = build({
+        profilePicture: OLD_PHOTO,
+        userBanner: OLD_BANNER
+      })
+
+      await expect(
+        service.update('user-1', { [field]: url })
+      ).rejects.toMatchObject({ statusCode: 400 })
+      expect(updateUser).not.toHaveBeenCalled()
+    }
+  })
+
+  it('accepts a legacy or provider image that is already saved', async () => {
+    const { service, updateUser } = build({
+      profilePicture: 'https://lh3.googleusercontent.com/a/abc',
+      userBanner: OLD_BANNER
+    })
+
+    await service.update('user-1', {
+      profilePicture: 'https://lh3.googleusercontent.com/a/abc',
+      userBanner: OLD_BANNER
+    })
+
+    expect(updateUser).toHaveBeenCalled()
+  })
+
+  it('keeps an image another user references through a different url', async () => {
+    const destroy = vi.spyOn(CloudinaryService, 'destroy').mockResolvedValue()
+    const { service, findImageUrlsInUse } = build(
+      { profilePicture: OLD_PHOTO, userBanner: null },
+      [imageUrl('images/old')]
+    )
+
+    await service.update('user-1', { userBanner: null, profilePicture: null })
+
+    expect(findImageUrlsInUse).toHaveBeenCalledWith(['images/old'])
+    expect(destroy).not.toHaveBeenCalled()
+  })
+
+  it('keeps an image another row holds in a url without a version', async () => {
+    const destroy = vi.spyOn(CloudinaryService, 'destroy').mockResolvedValue()
+    const { service } = build({ profilePicture: OLD_PHOTO, userBanner: null }, [
+      'https://res.cloudinary.com/mycloud/image/upload/images/old.png'
+    ])
+
+    await service.update('user-1', { profilePicture: null })
+
+    expect(destroy).not.toHaveBeenCalled()
+  })
+
+  it('destroys an image when only a longer id is in use', async () => {
+    const destroy = vi.spyOn(CloudinaryService, 'destroy').mockResolvedValue()
+    const { service } = build({ profilePicture: OLD_PHOTO, userBanner: null }, [
+      imageUrl('images/older')
+    ])
+
+    await service.update('user-1', { profilePicture: null })
+
+    expect(destroy).toHaveBeenCalledWith('images/old')
   })
 
   it('makes no Cloudinary call without credentials', async () => {
