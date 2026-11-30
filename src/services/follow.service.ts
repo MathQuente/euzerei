@@ -2,11 +2,16 @@ import { ClientError } from '../errors/client-error'
 import { FollowRepository } from '../repositories/follow.repository'
 import { UserRepository } from '../repositories/users.repository'
 import { isUniqueViolation } from '../utils/prisma-errors'
+import { NotificationService } from './notification.service'
 
 export class FollowService {
   constructor(
     private followRepository: FollowRepository,
-    private userRepository: UserRepository
+    private userRepository: UserRepository,
+    private notifications: Pick<
+      NotificationService,
+      'newFollower'
+    > = new NotificationService()
   ) {}
 
   private async requireUser(userId: string) {
@@ -39,6 +44,8 @@ export class FollowService {
       }
       throw err
     }
+
+    await this.notifications.newFollower(userId, targetId)
   }
 
   async unfollow(userId: string, targetId: string) {

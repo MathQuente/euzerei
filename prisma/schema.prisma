@@ -69,6 +69,8 @@ model User {
   settingsEdits         AppSetting[]
   importRuns            ImportRun[]
   libraryEvents         LibraryEvent[]
+  notifications         Notification[]     @relation("NotificationOwner")
+  causedNotifications   Notification[]     @relation("NotificationActor")
 
   following Follow[] @relation("FollowFollower")
   followers Follow[] @relation("FollowFollowing")
@@ -499,4 +501,33 @@ model LibraryEvent {
 
   @@index([userId, occurredAt])
   @@map("library_events")
+}
+
+// Os valores das partes seguintes já existem para não alterar o tipo depois.
+enum NotificationType {
+  IMPORT_FINISHED
+  IMPORT_FAILED
+  NEW_FOLLOWER
+  WISHLIST_RELEASED
+  REVIEW_HIDDEN
+  REVIEW_REMOVED
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  dedupeKey String           @map("dedupe_key")
+  actorId   String?          @map("actor_id")
+  igdbId    Int?             @map("igdb_id")
+  data      Json
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  user      User             @relation("NotificationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([actorId])
+  @@map("notifications")
 }

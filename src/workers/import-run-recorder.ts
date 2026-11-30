@@ -10,6 +10,7 @@ import {
   type ImportStore
 } from '../utils/import-jobs'
 import { jobRef, truncateReason } from '../utils/admin-job-ref'
+import { NotificationService } from '../services/notification.service'
 
 function userIdOf(job: Job): string | null {
   const userId = (job.data as { userId?: unknown } | null)?.userId
@@ -39,6 +40,22 @@ function build(
   }
 }
 
+type ImportNotifier = Pick<
+  NotificationService,
+  'importFinished' | 'importFailed'
+>
+
+/** Dono e instante final de um job, para o aviso a quem pediu a importação. */
+function outcomeOf(store: ImportStore, job: Job) {
+  const userId = userIdOf(job)
+  if (!userId) return null
+  return {
+    userId,
+    store,
+    finishedAt: new Date(job.finishedOn ?? Date.now())
+  }
+}
+
 /**
  * Grava uma linha em `import_runs` quando o job termina DE VEZ. Uma falha que ainda vai ser tentada de novo
  * não grava; a que não tem nova tentativa (ou é `UnrecoverableError`) grava. Nada aqui pode atrapalhar a
@@ -47,8 +64,21 @@ function build(
 export function attachRunRecorder(
   worker: Worker,
   store: ImportStore,
-  repository: ImportRunsRepository = new ImportRunsRepository()
+  repository: ImportRunsRepository = new ImportRunsRepository(),
+  notifier: ImportNotifier = new NotificationService()
 ) {
+  // Separado da gravação: uma falha de um lado não impede o outro.
+  const notify = async (run: () => Promise<void>) => {
+    try {
+      await run()
+    } catch (error) {
+      console.warn('[ImportRuns] could not notify the owner', {
+        store,
+        error: error instanceof Error ? error.message : 'unknown error'
+      })
+    }
+  }
+
   const save = async (input: ImportRunInput) => {
     try {
       await repository.create(input)
@@ -63,6 +93,16 @@ export function attachRunRecorder(
 
   worker.on('completed', job => {
     const result = job.returnvalue
+    const outcome = outcomeOf(store, job)
+    if (outcome) {
+      void notify(() =>
+        notifier.importFinished({
+          ...outcome,
+          since: new Date(job.timestamp ?? job.processedOn ?? Date.now()),
+          warning: accountErrors(result).length > 0
+        })
+      )
+    }
     void save(
       build(store, job, {
         status: accountErrors(result).length > 0 ? 'WARNING' : 'DONE',
@@ -80,6 +120,8 @@ export function attachRunRecorder(
           err instanceof UnrecoverableError ||
           (await job.getState()) === 'failed'
         if (!final) return
+        const outcome = outcomeOf(store, job)
+        if (outcome) void notify(() => notifier.importFailed(outcome))
         await save(
           build(store, job, {
             status: 'FAILED',

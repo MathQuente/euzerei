@@ -20,6 +20,7 @@ import { steamRoutes } from './routes/steam'
 import { psnRoutes } from './routes/psn'
 import { xboxRoutes } from './routes/xbox'
 import { followRoutes } from './routes/follow'
+import { notificationRoutes } from './routes/notifications'
 import { panelAuthRoutes } from './routes/panel-auth'
 import { adminRoutes } from './routes/admin'
 import { completionSuggestionRoutes } from './routes/completion-suggestions'
@@ -176,6 +177,7 @@ export class Server {
     this.app.register(xboxRoutes, { prefix: '/users/xbox' })
     this.app.register(userGameStatusRoutes, { prefix: '/status' })
     this.app.register(followRoutes, { prefix: '/follows' })
+    this.app.register(notificationRoutes, { prefix: '/notifications' })
     this.app.register(panelAuthRoutes, { prefix: '/panel/auth' })
     this.app.register(adminRoutes, { prefix: '/admin' })
   }
