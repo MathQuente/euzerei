@@ -109,10 +109,11 @@ describe('CloudinaryService', () => {
         folder: 'images',
         publicId: expect.stringMatching(/^user-1-[0-9a-f-]{36}$/),
         allowedFormats: 'jpg,png,webp,gif',
+        transformation: 'c_limit,w_2048,h_2048/fl_force_strip',
         uploadPreset: 'signed_preset',
         signature: createHash('sha1')
           .update(
-            `allowed_formats=jpg,png,webp,gif&folder=images&public_id=${result.publicId}&timestamp=1700000000&upload_preset=signed_presetsecret`
+            `allowed_formats=jpg,png,webp,gif&folder=images&public_id=${result.publicId}&timestamp=1700000000&transformation=c_limit,w_2048,h_2048/fl_force_strip&upload_preset=signed_presetsecret`
           )
           .digest('hex')
       })

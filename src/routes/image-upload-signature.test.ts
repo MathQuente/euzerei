@@ -87,6 +87,7 @@ describe('POST /users/image-upload-signature', () => {
       'publicId',
       'signature',
       'timestamp',
+      'transformation',
       'uploadPreset'
     ])
     expect(body.folder).toBe('images')
