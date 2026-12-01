@@ -473,6 +473,7 @@ export const ImageUploadSignatureResponseSchema = z.object({
   folder: z.string(),
   publicId: z.string(),
   allowedFormats: z.string(),
+  transformation: z.string(),
   uploadPreset: z.string(),
   signature: z.string()
 })

@@ -8,6 +8,13 @@ const PUBLIC_ID_PREFIX = 'images/'
 const VERSION_SEGMENT = /^v\d+$/
 const UPLOAD_FOLDER = 'images'
 const UPLOAD_ALLOWED_FORMATS = 'jpg,png,webp,gif'
+/**
+ * Incoming transformation, signed with the rest so a client cannot drop it.
+ * It re-encodes the file (so bytes appended to a valid image are discarded),
+ * caps the size at 2048 px (a 20000x20000 PNG is a few KB on the wire and
+ * gigabytes once decoded) and strips metadata such as GPS coordinates.
+ */
+const UPLOAD_TRANSFORMATION = 'c_limit,w_2048,h_2048/fl_force_strip'
 /** What follows the owner prefix in the path of a freshly uploaded asset. */
 const UPLOADED_FILE =
   /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(jpg|jpeg|png|webp|gif)$/
@@ -19,6 +26,7 @@ export type UploadSignature = {
   folder: string
   publicId: string
   allowedFormats: string
+  transformation: string
   uploadPreset: string
   signature: string
 }
@@ -65,6 +73,7 @@ export class CloudinaryService {
         folder: UPLOAD_FOLDER,
         public_id: publicId,
         timestamp,
+        transformation: UPLOAD_TRANSFORMATION,
         upload_preset: uploadPreset
       },
       apiSecret
@@ -77,6 +86,7 @@ export class CloudinaryService {
       folder: UPLOAD_FOLDER,
       publicId,
       allowedFormats: UPLOAD_ALLOWED_FORMATS,
+      transformation: UPLOAD_TRANSFORMATION,
       uploadPreset,
       signature
     }
