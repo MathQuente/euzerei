@@ -511,6 +511,7 @@ enum NotificationType {
   WISHLIST_RELEASED
   REVIEW_HIDDEN
   REVIEW_REMOVED
+  REVIEW_RESTORED
 }
 
 model Notification {

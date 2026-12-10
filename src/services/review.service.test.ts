@@ -302,3 +302,56 @@ describe('ReviewService.deleteReview', () => {
     expect(deleteFn).toHaveBeenCalledWith('user-1', 11133)
   })
 })
+
+describe('ReviewService own review visibility', () => {
+  it.each([
+    [null, false],
+    [new Date('2026-02-01'), true]
+  ])('tells the author when hiddenAt is %s', async (hiddenAt, hidden) => {
+    const stored = { text: 't', updatedAt: new Date('2026-01-01'), hiddenAt }
+    const { service } = buildService({
+      existing: stored,
+      upsert: vi.fn().mockResolvedValue(stored)
+    })
+
+    await expect(service.findOwnReview(1, 'user-1')).resolves.toMatchObject({
+      review: { hidden }
+    })
+    await expect(service.upsertReview(1, 'user-1', 't')).resolves.toMatchObject(
+      { review: { hidden } }
+    )
+  })
+})
+
+describe('ReviewService.deleteReview notices', () => {
+  function build(remove: () => Promise<unknown>) {
+    const notifications = { forgetReview: vi.fn().mockResolvedValue(undefined) }
+    const service = new ReviewService(
+      fakeReviewRepository({
+        findByUserGame: vi.fn().mockResolvedValue({ id: 'rv-1' }),
+        delete: vi.fn().mockImplementation(remove)
+      }),
+      fakeUserRepository({}),
+      fakeGameCacheService(),
+      notifications
+    )
+    return { service, notifications }
+  }
+
+  it('drops the moderation notices of the review the author deletes', async () => {
+    const { service, notifications } = build(async () => undefined)
+
+    await service.deleteReview(1, 'user-1')
+
+    expect(notifications.forgetReview).toHaveBeenCalledWith('user-1', 'rv-1')
+  })
+
+  it('keeps them when the delete fails', async () => {
+    const { service, notifications } = build(async () => {
+      throw new Error('db')
+    })
+
+    await expect(service.deleteReview(1, 'user-1')).rejects.toThrow('db')
+    expect(notifications.forgetReview).not.toHaveBeenCalled()
+  })
+})
