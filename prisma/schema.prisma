@@ -512,6 +512,7 @@ enum NotificationType {
   REVIEW_HIDDEN
   REVIEW_REMOVED
   REVIEW_RESTORED
+  WRAPPED_READY
 }
 
 model Notification {

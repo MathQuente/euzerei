@@ -477,6 +477,7 @@ Enum NotificationType {
   REVIEW_HIDDEN
   REVIEW_REMOVED
   REVIEW_RESTORED
+  WRAPPED_READY
 }
 
 Ref: refresh_token.userId > users.id [delete: Cascade]
