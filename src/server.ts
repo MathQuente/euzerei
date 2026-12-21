@@ -21,7 +21,9 @@ import { psnRoutes } from './routes/psn'
 import { xboxRoutes } from './routes/xbox'
 import { followRoutes } from './routes/follow'
 import { notificationRoutes } from './routes/notifications'
+import { wrappedRoutes } from './routes/wrapped'
 import { wishlistReleaseJob } from './jobs/wishlist-release.job'
+import { wrappedNotificationJob } from './jobs/wrapped-notification.job'
 import { panelAuthRoutes } from './routes/panel-auth'
 import { adminRoutes } from './routes/admin'
 import { completionSuggestionRoutes } from './routes/completion-suggestions'
@@ -82,15 +84,17 @@ export class Server {
       startPsnImportWorker(),
       startXboxImportWorker()
     ]
-    const dailyJob = wishlistReleaseJob()
-    this.initGracefulShutdown(workers, () => dailyJob?.stop())
+    const dailyJobs = [wishlistReleaseJob(), wrappedNotificationJob()]
+    this.initGracefulShutdown(workers, () => {
+      for (const job of dailyJobs) job?.stop()
+    })
 
     await this.app.listen({
       port: Server.port,
       host: Server.host
     })
     console.log(`🚀 Server running on http://${Server.host}:${Server.port}`)
-    dailyJob?.start()
+    for (const job of dailyJobs) job?.start()
   }
 
   private static initGracefulShutdown(
@@ -185,6 +189,7 @@ export class Server {
     this.app.register(userGameStatusRoutes, { prefix: '/status' })
     this.app.register(followRoutes, { prefix: '/follows' })
     this.app.register(notificationRoutes, { prefix: '/notifications' })
+    this.app.register(wrappedRoutes, { prefix: '/users/me/retrospectiva' })
     this.app.register(panelAuthRoutes, { prefix: '/panel/auth' })
     this.app.register(adminRoutes, { prefix: '/admin' })
   }
