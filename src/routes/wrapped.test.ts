@@ -17,6 +17,7 @@ vi.mock('../repositories/cache.repository', () => ({
 
 import { errorHandler } from '../error-handler'
 import { Jwt } from '../jwt'
+import { WrappedSnapshotRepository } from '../repositories/wrapped-snapshot.repository'
 import { WrappedRepository } from '../repositories/wrapped.repository'
 import { wrappedRoutes } from './wrapped'
 
@@ -40,6 +41,9 @@ describe('wrapped routes', () => {
           platforms: ['STEAM']
         }))
       )
+    vi.spyOn(WrappedSnapshotRepository.prototype, 'find').mockResolvedValue(
+      null
+    )
     vi.spyOn(WrappedRepository.prototype, 'games').mockResolvedValue([])
     vi.spyOn(WrappedRepository.prototype, 'ratings').mockResolvedValue([])
     vi.spyOn(WrappedRepository.prototype, 'reviews').mockResolvedValue([])

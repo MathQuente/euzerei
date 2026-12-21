@@ -71,6 +71,7 @@ model User {
   libraryEvents         LibraryEvent[]
   notifications         Notification[]     @relation("NotificationOwner")
   causedNotifications   Notification[]     @relation("NotificationActor")
+  wrappedSnapshots      WrappedSnapshot[]
 
   following Follow[] @relation("FollowFollower")
   followers Follow[] @relation("FollowFollowing")
@@ -533,6 +534,18 @@ model Notification {
   @@index([actorId])
   @@index([createdAt])
   @@map("notifications")
+}
+
+// Retrospectiva congelada em fevereiro (ver `wrapped-snapshot.service.ts`).
+model WrappedSnapshot {
+  userId    String   @map("user_id")
+  year      Int
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, year])
+  @@map("wrapped_snapshots")
 }
 
 // Última execução de cada rotina diária (ver `jobs/daily-scheduler.ts`).
