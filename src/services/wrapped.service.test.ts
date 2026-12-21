@@ -475,12 +475,29 @@ describe('WrappedService.get', () => {
       ratings: vi.fn().mockResolvedValue([]),
       reviews: vi.fn().mockResolvedValue([])
     }
+    const snapshots = { find: vi.fn().mockResolvedValue(null) }
     const service = new WrappedService(
       repository as unknown as WrappedRepository,
-      () => NOW
+      () => NOW,
+      snapshots
     )
-    return { service, repository }
+    return { service, repository, snapshots }
   }
+
+  it('serve o snapshot quando existe, sem recalcular', async () => {
+    const { service, repository, snapshots } = build()
+    const frozen = { year: 2026, total: 99 }
+    snapshots.find.mockResolvedValue(frozen)
+    expect(await service.get('user-1', 2026)).toBe(frozen)
+    expect(snapshots.find).toHaveBeenCalledWith('user-1', 2026)
+    expect(repository.playedBetween).not.toHaveBeenCalled()
+  })
+
+  it('sem snapshot, calcula na hora', async () => {
+    const { service, repository } = build()
+    expect((await service.get('user-1', 2026)).total).toBe(1)
+    expect(repository.playedBetween).toHaveBeenCalledTimes(1)
+  })
 
   it('consulta o ano pedido em UTC para o próprio usuário', async () => {
     const { service, repository } = build()

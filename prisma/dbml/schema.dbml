@@ -58,6 +58,7 @@ Table users {
   libraryEvents library_events [not null]
   notifications notifications [not null]
   causedNotifications notifications [not null]
+  wrappedSnapshots wrapped_snapshots [not null]
   following follows [not null]
   followers follows [not null]
 }
@@ -333,6 +334,18 @@ Table notifications {
   }
 }
 
+Table wrapped_snapshots {
+  userId String [not null]
+  year Int [not null]
+  data Json [not null]
+  createdAt DateTime [default: `now()`, not null]
+  user users [not null]
+
+  indexes {
+    (userId, year) [pk]
+  }
+}
+
 Table job_runs {
   name String [pk]
   lastDay String
@@ -525,3 +538,5 @@ Ref: library_events.userId > users.id [delete: Cascade]
 Ref: notifications.userId > users.id [delete: Cascade]
 
 Ref: notifications.actorId > users.id [delete: Cascade]
+
+Ref: wrapped_snapshots.userId > users.id [delete: Cascade]

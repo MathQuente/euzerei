@@ -1,3 +1,4 @@
+import { WrappedSnapshotRepository } from '../repositories/wrapped-snapshot.repository'
 import { ClientError } from '../errors/client-error'
 import {
   WrappedRepository,
@@ -308,7 +309,11 @@ export function buildWrapped(input: WrappedInput): Wrapped | null {
 export class WrappedService {
   constructor(
     private repository = new WrappedRepository(),
-    private now: () => Date = () => new Date()
+    private now: () => Date = () => new Date(),
+    private snapshots: Pick<
+      WrappedSnapshotRepository,
+      'find'
+    > = new WrappedSnapshotRepository()
   ) {}
 
   async get(userId: string, year: number): Promise<Wrapped> {
@@ -317,6 +322,14 @@ export class WrappedService {
       throw new ClientError('Retrospectiva não encontrada.', 404)
     }
 
+    const frozen = await this.snapshots.find(userId, year)
+    if (frozen) return frozen as unknown as Wrapped
+
+    return this.compute(userId, year)
+  }
+
+  /** Calcula na hora, sem olhar o snapshot (é o que o snapshot guarda). */
+  async compute(userId: string, year: number): Promise<Wrapped> {
     const { from, to } = yearRange(year)
     const played = await this.repository.playedBetween(userId, from, to)
     const ids = played.map(p => p.igdbId)

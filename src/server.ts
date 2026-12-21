@@ -24,6 +24,7 @@ import { notificationRoutes } from './routes/notifications'
 import { wrappedRoutes } from './routes/wrapped'
 import { wishlistReleaseJob } from './jobs/wishlist-release.job'
 import { wrappedNotificationJob } from './jobs/wrapped-notification.job'
+import { wrappedSnapshotJob } from './jobs/wrapped-snapshot.job'
 import { panelAuthRoutes } from './routes/panel-auth'
 import { adminRoutes } from './routes/admin'
 import { completionSuggestionRoutes } from './routes/completion-suggestions'
@@ -84,7 +85,11 @@ export class Server {
       startPsnImportWorker(),
       startXboxImportWorker()
     ]
-    const dailyJobs = [wishlistReleaseJob(), wrappedNotificationJob()]
+    const dailyJobs = [
+      wishlistReleaseJob(),
+      wrappedNotificationJob(),
+      wrappedSnapshotJob()
+    ]
     this.initGracefulShutdown(workers, () => {
       for (const job of dailyJobs) job?.stop()
     })
