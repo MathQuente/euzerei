@@ -31,9 +31,7 @@ export class RatingController {
   async getAverageRatingOfGame(request: FastifyRequest, reply: FastifyReply) {
     const { igdbId } = RatingSchema.RatingParamsSchema.parse(request.params)
 
-    const { average } = await this.ratingService.findAverageRating(igdbId)
-
-    return reply.send({ average })
+    return reply.send(await this.ratingService.findAverageRating(igdbId))
   }
 
   async deleteRating(request: FastifyRequest, reply: FastifyReply) {

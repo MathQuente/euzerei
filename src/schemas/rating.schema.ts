@@ -19,7 +19,8 @@ export const GetRatingResponseSchema = z.object({
 })
 
 export const GetRatingAverageResponseSchema = z.object({
-  average: z.number()
+  average: z.number(),
+  count: z.number()
 })
 
 export const DeleteRatingResponseSchema = z.void()

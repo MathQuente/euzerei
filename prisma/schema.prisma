@@ -295,6 +295,7 @@ model GameCache {
   @@index([releaseDate])
   @@index([hypes])
   @@index([totalRatingCount])
+  @@index([totalRatingCount(sort: Desc), igdbId], map: "games_cache_popularity_idx")
   @@index([gameStatus])
   @@map("games_cache")
 }
