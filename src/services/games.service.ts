@@ -1,3 +1,4 @@
+import type { GameCacheSortBy } from '../types/game-cache'
 import { displayName, legacySlugToIgdbId } from '../utils/game-display-names'
 import { ClientError } from '../errors/client-error'
 import { IGDBGame } from '../types/igdb'
@@ -170,7 +171,7 @@ export class GameService {
     query: string | undefined,
     limit: number,
     pageIndex: number,
-    sortBy: 'name' | 'release_date' | 'rating' | 'relevance',
+    sortBy: GameCacheSortBy,
     sortOrder: 'asc' | 'desc',
     userId?: string,
     platforms: PlatformFilterKey[] = []

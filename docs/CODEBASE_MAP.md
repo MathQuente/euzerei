@@ -295,6 +295,8 @@ Every route registered under this prefix runs `app.authenticateAdmin` as an `onR
 | GET | `/reviews/:igdbId/community` | no |
 | POST | `/reviews/:igdbId/authors/:authorId/reports` | auth (`onRequest`, so 401 comes before 400) |
 
+`GET /games/` accepts `sortBy=name|release_date|rating|relevance|popularity`; an unknown value silently falls back to `release_date`, so deploy the API before a front that sends a new one. `popularity` is IGDB `total_rating_count` descending (nulls last, `igdb_id` as tiebreaker, `sortOrder` ignored), served by the index `games_cache_popularity_idx`. `GET /rating/:igdbId/average` returns `{ average, count }`.
+
 ### `/follows` (3 routes) and `/status` (1 route)
 | Method | Path | Auth |
 |---|---|---|

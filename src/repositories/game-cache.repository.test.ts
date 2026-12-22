@@ -601,3 +601,32 @@ describe('GameCacheRepository popularity writes', () => {
     expect(execute).not.toHaveBeenCalled()
   })
 })
+
+describe('GameCacheRepository.findMany by popularity', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('orders by IGDB rating count, nulls last, with a stable tiebreaker', async () => {
+    const findMany = vi
+      .spyOn(prisma.gameCache, 'findMany')
+      .mockResolvedValue([])
+    vi.spyOn(prisma.gameCache, 'count').mockResolvedValue(0)
+
+    await new GameCacheRepository().findMany({
+      sortBy: 'popularity',
+      sortOrder: 'asc',
+      pageIndex: 1,
+      limit: 48
+    })
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [
+          { totalRatingCount: { sort: 'desc', nulls: 'last' } },
+          { igdbId: 'asc' }
+        ],
+        skip: 48,
+        take: 48
+      })
+    )
+  })
+})

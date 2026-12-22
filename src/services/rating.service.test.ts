@@ -372,7 +372,7 @@ describe('RatingService.findAverageRating', () => {
     const ratingRepository = fakeRatingRepository({
       findAverageRatingOfGame: vi
         .fn()
-        .mockResolvedValue({ _avg: { value: null } })
+        .mockResolvedValue({ _avg: { value: null }, _count: { value: 0 } })
     })
     const service = new RatingService(
       ratingRepository,
@@ -382,14 +382,14 @@ describe('RatingService.findAverageRating', () => {
 
     const result = await service.findAverageRating(11133)
 
-    expect(result).toEqual({ average: 0 })
+    expect(result).toEqual({ average: 0, count: 0 })
   })
 
   it('returns the average when the game has ratings', async () => {
     const ratingRepository = fakeRatingRepository({
       findAverageRatingOfGame: vi
         .fn()
-        .mockResolvedValue({ _avg: { value: 4.5 } })
+        .mockResolvedValue({ _avg: { value: 4.5 }, _count: { value: 2 } })
     })
     const service = new RatingService(
       ratingRepository,
@@ -399,6 +399,6 @@ describe('RatingService.findAverageRating', () => {
 
     const result = await service.findAverageRating(11133)
 
-    expect(result).toEqual({ average: 4.5 })
+    expect(result).toEqual({ average: 4.5, count: 2 })
   })
 })

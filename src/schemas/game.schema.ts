@@ -1,3 +1,4 @@
+import { GAME_CACHE_SORT_BY } from '../types/game-cache'
 import { z } from 'zod'
 import { parsePlatformFilterKeys } from '../utils/game-platform-filter'
 import { RELEASE_PRECISIONS } from '../utils/release-precision'
@@ -61,9 +62,7 @@ export const GameQueryStringSchema = z.object({
   query: z.string().max(100).optional(),
   pageIndex: z.coerce.number().int().min(0).max(10000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  sortBy: z
-    .enum(['name', 'release_date', 'rating', 'relevance'])
-    .catch('release_date'),
+  sortBy: z.enum(GAME_CACHE_SORT_BY).catch('release_date'),
   sortOrder: z.enum(['asc', 'desc']).catch('desc'),
   platforms: z
     .union([z.string().max(200), z.array(z.string()).max(20)])

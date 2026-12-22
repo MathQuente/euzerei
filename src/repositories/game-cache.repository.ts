@@ -143,10 +143,16 @@ export class GameCacheRepository {
         : {})
     }
 
-    const orderBy: Prisma.GameCacheOrderByWithRelationInput =
-      sortBy === 'name'
-        ? { name: sortOrder }
-        : { releaseDate: { sort: sortOrder, nulls: 'last' } }
+    const orderBy: Prisma.GameCacheOrderByWithRelationInput[] =
+      sortBy === 'popularity'
+        ? [
+            { totalRatingCount: { sort: 'desc', nulls: 'last' } },
+            // Muitos jogos empatam na contagem; sem desempate a paginação repete ou pula.
+            { igdbId: 'asc' }
+          ]
+        : sortBy === 'name'
+          ? [{ name: sortOrder }]
+          : [{ releaseDate: { sort: sortOrder, nulls: 'last' } }]
 
     const [games, total] = await Promise.all([
       prisma.gameCache.findMany({

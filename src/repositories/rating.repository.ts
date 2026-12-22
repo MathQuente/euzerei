@@ -26,7 +26,8 @@ export class RatingRepository {
   async findAverageRatingOfGame(igdbId: number) {
     return prisma.rating.aggregate({
       where: { igdbId },
-      _avg: { value: true }
+      _avg: { value: true },
+      _count: { value: true }
     })
   }
 

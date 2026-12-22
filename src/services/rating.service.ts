@@ -97,8 +97,9 @@ export class RatingService {
   }
 
   async findAverageRating(igdbId: number) {
-    const average = await this.ratingRepository.findAverageRatingOfGame(igdbId)
-    return { average: average._avg.value || 0 }
+    const { _avg, _count } =
+      await this.ratingRepository.findAverageRatingOfGame(igdbId)
+    return { average: _avg.value || 0, count: _count.value }
   }
 
   async findManyRating(pageIndex = 0, limit = 20) {
