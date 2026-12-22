@@ -31,6 +31,7 @@ import {
   PLAYED_STATUS_ID,
   WISHLIST_STATUS_ID
 } from '../utils/library-status'
+import { completionDay } from '../utils/brasilia-time'
 
 const EDIT_BY_PLATFORM_MESSAGE =
   'Este jogo tem plataformas cadastradas. Edite os valores por plataforma.'
@@ -950,7 +951,7 @@ export class UserService {
 
     return {
       completedAt: userGame.completedAt
-        ? userGame.completedAt.toISOString().slice(0, 10)
+        ? completionDay(userGame.completedAt)
         : null
     }
   }
@@ -994,7 +995,7 @@ export class UserService {
       parsedDate
     )
 
-    return { completedAt: updated.completedAt!.toISOString().slice(0, 10) }
+    return { completedAt: completionDay(updated.completedAt!) }
   }
 
   async updateUserGameHours(

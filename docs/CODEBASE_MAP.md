@@ -144,6 +144,8 @@ The `url` is no longer allowed in the `datasource` block of the schema. The Pris
 | `JobRun` | `job_runs` | `name`(pk), `lastDay`(`YYYY-MM-DD`, Brasília), `claimedAt` | none | State of each in-process daily job (item 54). Migration `20261130200000_add_job_runs`, which also adds the `notifications(created_at)` index. |
 | `UserRole` (enum) | n/a | `USER`, `ADMIN` | n/a | |
 
+**Completion dates.** `completed_at` holds two kinds of value: a typed day, stored as exact UTC midnight, and an instant (marking Jogado, store imports). Imports pass through `asInstant`, so a store time at that exact midnight is not taken for a typed day. Read it through `completionDay` (`src/utils/brasilia-time.ts`), which takes instants in Brasília time, or `completedInYear` (`src/repositories/wrapped.repository.ts`) in SQL; slicing the ISO string shows the next day after 21:00. Platform totals and the library order still compare raw values.
+
 ### Schema evolution
 
 1. `20250502232217_init`: old relational catalog (`Game`/`Platform`/`Category`/`GameStudio`/`Publisher`).

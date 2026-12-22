@@ -6,6 +6,7 @@ import {
   type WrappedPlayedRow
 } from '../repositories/wrapped.repository'
 import { genreToPt } from '../utils/genre-pt'
+import { brasiliaDay, completionDay } from '../utils/brasilia-time'
 
 export const WRAPPED_FIRST_YEAR = 2026
 export const WRAPPED_MAX_GAMES = 500
@@ -91,7 +92,8 @@ export interface Wrapped {
 export function yearRange(year: number): { from: Date; to: Date } {
   return {
     from: new Date(Date.UTC(year, 0, 1)),
-    to: new Date(Date.UTC(year + 1, 0, 1))
+    // Até a virada em Brasília; `compute` tira o que for do outro ano.
+    to: new Date(Date.UTC(year + 1, 0, 1, 3))
   }
 }
 
@@ -157,7 +159,7 @@ export function buildWrapped(input: WrappedInput): Wrapped | null {
       slug: cached?.slug ?? null,
       name: cached?.name ?? 'Jogo sem nome',
       coverUrl: cached?.coverUrl ?? null,
-      completedAt: p.completedAt.toISOString().slice(0, 10),
+      completedAt: completionDay(p.completedAt),
       hours: p.hours,
       rating: ratingById.get(p.igdbId) ?? null,
       releaseYear: releaseYearOf(cached),
@@ -317,7 +319,7 @@ export class WrappedService {
   ) {}
 
   async get(userId: string, year: number): Promise<Wrapped> {
-    const currentYear = this.now().getUTCFullYear()
+    const currentYear = Number(brasiliaDay(this.now()).slice(0, 4))
     if (year < WRAPPED_FIRST_YEAR || year > currentYear) {
       throw new ClientError('Retrospectiva não encontrada.', 404)
     }
@@ -331,7 +333,12 @@ export class WrappedService {
   /** Calcula na hora, sem olhar o snapshot (é o que o snapshot guarda). */
   async compute(userId: string, year: number): Promise<Wrapped> {
     const { from, to } = yearRange(year)
-    const played = await this.repository.playedBetween(userId, from, to)
+    const rows = await this.repository.playedBetween(userId, from, to)
+    const played = rows
+      .map(row => ({ row, day: completionDay(row.completedAt) }))
+      .filter(({ day }) => day.startsWith(`${year}-`))
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map(({ row }) => row)
     const ids = played.map(p => p.igdbId)
 
     const [games, ratings, reviews] = await Promise.all([

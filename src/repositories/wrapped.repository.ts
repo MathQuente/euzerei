@@ -1,3 +1,4 @@
+import { Prisma } from '../database/prisma-client'
 import { prisma } from '../database/db'
 import { PLAYED_STATUS_ID } from '../utils/library-status'
 
@@ -15,6 +16,16 @@ export interface WrappedGameRow {
   coverUrl: string | null
   genres: string[]
   releaseDate: number | null
+}
+
+const COMPLETION_DAY = Prisma.raw(
+  "(CASE WHEN ug.completed_at = date_trunc('day', ug.completed_at) THEN ug.completed_at ELSE ug.completed_at - interval '3 hours' END)"
+)
+
+/** `completionDay` em SQL, para escolher por ano as linhas de `user_games ug`. */
+export function completedInYear(year: number) {
+  return Prisma.sql`${COMPLETION_DAY} >= make_timestamp(${year}::int, 1, 1, 0, 0, 0)
+    AND ${COMPLETION_DAY} < make_timestamp(${year + 1}::int, 1, 1, 0, 0, 0)`
 }
 
 export class WrappedRepository {

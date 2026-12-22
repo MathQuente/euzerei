@@ -2885,3 +2885,23 @@ describe('UserService.resolveUserRef / checkHandle / update', () => {
     ).rejects.toMatchObject({ statusCode: 409 })
   })
 })
+
+describe('UserService.findUserGameCompletedAt', () => {
+  it('shows an evening completion on the Brasília day', async () => {
+    const service = new UserService(
+      fakeUserRepository({
+        findUserById: vi.fn().mockResolvedValue({ id: 'user-1' }),
+        findUserGameForCompletedAt: vi.fn().mockResolvedValue({
+          completedAt: new Date('2026-12-22T01:00:00Z')
+        })
+      }),
+      fakeRatingRepository(),
+      fakeGameCacheService(),
+      fakeFollowRepository()
+    )
+
+    await expect(
+      service.findUserGameCompletedAt(10, 'user-1')
+    ).resolves.toEqual({ completedAt: '2026-12-21' })
+  })
+})
