@@ -1,6 +1,7 @@
 import { Prisma } from '../database/prisma-client'
 import { prisma } from '../database/db'
 import { PLAYED_STATUS_ID } from '../utils/library-status'
+import { completedInYear } from './wrapped.repository'
 
 export class WrappedSnapshotRepository {
   async find(userId: string, year: number) {
@@ -12,7 +13,7 @@ export class WrappedSnapshotRepository {
   }
 
   /**
-   * Quem zerou algo no ano (data em UTC, a regra da retrospectiva), ainda sem
+   * Quem zerou algo no ano (dia de Brasília, a regra da retrospectiva), ainda sem
    * snapshot, em ordem de id e a partir de `after`, para andar em lotes.
    */
   async pendingUsers(year: number, after: string | null, limit: number) {
@@ -21,8 +22,7 @@ export class WrappedSnapshotRepository {
       FROM user_games ug
       JOIN users u ON u.id = ug.user_id AND u.suspended_at IS NULL
       WHERE ug.user_games_status_id = ${PLAYED_STATUS_ID}
-        AND ug.completed_at >= make_timestamp(${year}::int, 1, 1, 0, 0, 0)
-        AND ug.completed_at < make_timestamp(${year + 1}::int, 1, 1, 0, 0, 0)
+        AND ${completedInYear(year)}
         AND (${after}::text IS NULL OR ug.user_id > ${after}::text)
         AND NOT EXISTS (
           SELECT 1 FROM wrapped_snapshots s

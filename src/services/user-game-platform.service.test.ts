@@ -128,7 +128,7 @@ describe('UserGamePlatformService.getPlatforms', () => {
 
 describe('UserGamePlatformService.addPlatform', () => {
   it('moves legacy totals into the first platform of a played game', async () => {
-    const completedAt = new Date('2023-01-01T00:00:00Z')
+    const completedAt = new Date('2023-01-01T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({ statusId: 1, completedAt, hours: 40, completions: 2 })
     )
@@ -144,7 +144,7 @@ describe('UserGamePlatformService.addPlatform', () => {
   })
 
   it('keeps the completion history when the first platform is added to a game that is not played', async () => {
-    const completedAt = new Date('2025-01-01T00:00:00Z')
+    const completedAt = new Date('2025-01-01T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({
         statusId: 3,
@@ -326,7 +326,7 @@ describe('UserGamePlatformService.updatePlatform', () => {
           row({
             platform: 'STEAM',
             completions: 1,
-            completedAt: new Date('2024-01-01T00:00:00Z')
+            completedAt: new Date('2024-01-01T12:00:00Z')
           })
         ]
       })
@@ -417,7 +417,7 @@ describe('UserGamePlatformService.updatePlatform', () => {
       hoursPlayed: 30,
       finished: true,
       confirmedFinished: true,
-      completedAt: new Date('2024-05-05T00:00:00Z')
+      completedAt: new Date('2024-05-05T12:00:00Z')
     })
 
     expect(platformRepository.savePlatform.mock.calls[0][3]).toMatchObject({
@@ -451,7 +451,7 @@ describe('UserGamePlatformService.updatePlatform', () => {
   })
 
   it('still takes a real date from the import for a row without one', async () => {
-    const importedDate = new Date('2024-05-05T00:00:00Z')
+    const importedDate = new Date('2024-05-05T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({
         statusId: 1,
@@ -690,7 +690,7 @@ describe('UserGamePlatformService.importPlatform', () => {
   })
 
   it('overwrites only its own platform hours and keeps a higher manual completion count', async () => {
-    const existingDate = new Date('2021-05-10T00:00:00Z')
+    const existingDate = new Date('2021-05-10T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({
         statusId: 1,
@@ -711,7 +711,7 @@ describe('UserGamePlatformService.importPlatform', () => {
       hoursPlayed: 25,
       finished: true,
       confirmedFinished: true,
-      completedAt: new Date('2024-01-01T00:00:00Z')
+      completedAt: new Date('2024-01-01T12:00:00Z')
     })
 
     expect(platformRepository.savePlatform).toHaveBeenCalledTimes(1)
@@ -724,7 +724,7 @@ describe('UserGamePlatformService.importPlatform', () => {
   })
 
   it('replaces legacy manual hours but keeps legacy completion data on the first platform', async () => {
-    const legacyDate = new Date('2020-02-02T00:00:00Z')
+    const legacyDate = new Date('2020-02-02T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({
         statusId: 1,
@@ -751,7 +751,7 @@ describe('UserGamePlatformService.importPlatform', () => {
   })
 
   it('sets one completion and the imported date when a new platform was finished', async () => {
-    const importedDate = new Date('2024-03-01T00:00:00Z')
+    const importedDate = new Date('2024-03-01T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({ statusId: 1, platforms: [row({ platform: 'STEAM' })] })
     )
@@ -774,7 +774,7 @@ describe('UserGamePlatformService.importPlatform', () => {
   })
 
   describe('endless games', () => {
-    const lastAchievement = new Date('2024-03-01T00:00:00Z')
+    const lastAchievement = new Date('2024-03-01T12:00:00Z')
     const weakSignals = {
       statusId: 1,
       activityStatusId: 3,
@@ -1135,7 +1135,7 @@ describe('UserGamePlatformService.importPlatform', () => {
       hoursPlayed: 12,
       finished: true,
       confirmedFinished: false,
-      completedAt: new Date('2024-03-01T00:00:00Z')
+      completedAt: new Date('2024-03-01T12:00:00Z')
     }
 
     it('does not mark an existing game as played on the heuristic alone', async () => {
@@ -1556,7 +1556,7 @@ describe('console per platform', () => {
   })
 
   it('import with a known console adopts the UNKNOWN row and keeps its completions', async () => {
-    const completedAt = new Date('2022-02-02T00:00:00Z')
+    const completedAt = new Date('2022-02-02T12:00:00Z')
     const { service, platformRepository } = setup(
       userGame({
         statusId: 1,
@@ -1957,5 +1957,48 @@ describe('UserGamePlatformService.removeAccount', () => {
     await expect(
       service.removeAccount('user-1', 'acc-9', 'XBOX')
     ).rejects.toMatchObject({ statusCode: 404 })
+  })
+})
+
+describe('UserGamePlatformService completion day', () => {
+  it('shows an evening completion on the Brasília day', async () => {
+    const completedAt = new Date('2026-12-22T01:00:00Z')
+    const { service } = setup(
+      userGame({
+        completedAt,
+        platforms: [row({ platform: 'STEAM', completedAt, completions: 1 })]
+      })
+    )
+
+    const { platforms, totals } = await service.getPlatforms('user-1', 10)
+
+    expect(platforms[0].completedAt).toBe('2026-12-21')
+    expect(totals.completedAt).toBe('2026-12-21')
+  })
+})
+
+describe('UserGamePlatformService.importPlatform at UTC midnight', () => {
+  it('keeps a store time from looking like a typed day', async () => {
+    const { service, userRepository, platformRepository } = setup(null)
+    platformRepository.findUserGameWithPlatforms
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(userGame({ statusId: 1 }))
+
+    await service.importPlatform('user-1', 10, 'STEAM', {
+      statusId: 1,
+      activityStatusId: 3,
+      hoursPlayed: 30,
+      finished: true,
+      confirmedFinished: true,
+      completedAt: new Date('2027-01-01T00:00:00.000Z')
+    })
+
+    const stored = new Date('2027-01-01T00:00:00.001Z')
+    expect(userRepository.addGameToUserLibrary).toHaveBeenCalledWith(
+      expect.objectContaining({ completedAt: stored })
+    )
+    expect(platformRepository.savePlatform.mock.calls[0][3]).toMatchObject({
+      completedAt: stored
+    })
   })
 })

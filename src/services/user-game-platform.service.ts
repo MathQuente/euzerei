@@ -18,6 +18,7 @@ import {
   BACKLOG_STATUS_ID,
   PLAYING_STATUS_ID
 } from '../utils/library-status'
+import { asInstant, completionDay } from '../utils/brasilia-time'
 
 const STATUS_RANK: Record<number, number> = {
   5: 0,
@@ -86,7 +87,7 @@ export function resolveRow(
 }
 
 function toDateString(date: Date | null) {
-  return date ? date.toISOString().slice(0, 10) : null
+  return date ? completionDay(date) : null
 }
 
 function legacyValues(userGame: UserGameWithPlatforms): PlatformValues {
@@ -363,6 +364,9 @@ export class UserGamePlatformService {
     accountId?: string
   ): Promise<'imported' | 'updated' | 'skipped'> {
     this.assertConsole(platform, gameConsole)
+    if (data.completedAt) {
+      data = { ...data, completedAt: asInstant(data.completedAt) }
+    }
     let userGame = await this.platformRepository.findUserGameWithPlatforms(
       igdbId,
       userId,

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { daysAgo, startOfBrasiliaDay } from './brasilia-time'
+import {
+  brasiliaDay,
+  completionDay,
+  daysAgo,
+  startOfBrasiliaDay
+} from './brasilia-time'
 
 const iso = (date: Date) => date.toISOString()
 
@@ -46,5 +51,26 @@ describe('daysAgo', () => {
     expect(iso(daysAgo(new Date('2026-11-20T12:00:00Z'), 7))).toBe(
       '2026-11-13T12:00:00.000Z'
     )
+  })
+})
+
+describe('completionDay', () => {
+  const day = (value: string) => completionDay(new Date(value))
+
+  it('keeps a typed day, stored as exact UTC midnight', () => {
+    expect(day('2027-01-01T00:00:00.000Z')).toBe('2027-01-01')
+  })
+
+  it('reads an instant in the Brasília day', () => {
+    expect(day('2026-12-22T01:00:00Z')).toBe('2026-12-21')
+    expect(day('2027-01-01T00:00:00.001Z')).toBe('2026-12-31')
+    expect(day('2027-01-01T02:59:59Z')).toBe('2026-12-31')
+    expect(day('2027-01-01T03:00:00Z')).toBe('2027-01-01')
+  })
+})
+
+describe('brasiliaDay', () => {
+  it('is the Brasília date even at midnight UTC', () => {
+    expect(brasiliaDay(new Date('2027-01-01T00:00:00.000Z'))).toBe('2026-12-31')
   })
 })

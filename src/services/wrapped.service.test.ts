@@ -55,10 +55,10 @@ function input(overrides: Partial<WrappedInput> = {}): WrappedInput {
 }
 
 describe('yearRange', () => {
-  it('cobre de 1º de janeiro até o fim de 31 de dezembro em UTC', () => {
+  it('vai até o fim de 31 de dezembro em Brasília', () => {
     const { from, to } = yearRange(2026)
     expect(from.toISOString()).toBe('2026-01-01T00:00:00.000Z')
-    expect(to.toISOString()).toBe('2027-01-01T00:00:00.000Z')
+    expect(to.toISOString()).toBe('2027-01-01T03:00:00.000Z')
   })
 })
 
@@ -507,7 +507,7 @@ describe('WrappedService.get', () => {
     expect(repository.playedBetween).toHaveBeenCalledWith(
       'user-1',
       new Date('2026-01-01T00:00:00.000Z'),
-      new Date('2027-01-01T00:00:00.000Z')
+      new Date('2027-01-01T03:00:00.000Z')
     )
     expect(repository.ratings).toHaveBeenCalledWith('user-1', [1])
     expect(repository.reviews).toHaveBeenCalledWith('user-1', [1])
@@ -527,6 +527,59 @@ describe('WrappedService.get', () => {
   it('sem zerado no ano dá 404', async () => {
     const { service } = build([])
     await expect(service.get('user-1', 2026)).rejects.toMatchObject({
+      statusCode: 404
+    })
+  })
+})
+
+describe('WrappedService no dia de Brasília', () => {
+  const at = (igdbId: number, completedAt: string) => ({
+    ...played(igdbId, '2026-01-01'),
+    completedAt: new Date(completedAt)
+  })
+
+  function build(rows: ReturnType<typeof at>[], now = NOW) {
+    const repository = {
+      playedBetween: vi.fn().mockResolvedValue(rows),
+      games: vi.fn().mockResolvedValue(rows.map(r => game(r.igdbId))),
+      ratings: vi.fn().mockResolvedValue([]),
+      reviews: vi.fn().mockResolvedValue([])
+    }
+    const service = new WrappedService(
+      repository as unknown as WrappedRepository,
+      () => now,
+      { find: vi.fn().mockResolvedValue(null) }
+    )
+    return { service, repository }
+  }
+
+  it('põe no ano só o que é do ano, na ordem do dia', async () => {
+    const { service, repository } = build([
+      at(1, '2026-12-30T23:00:00Z'),
+      at(2, '2026-12-31T00:00:00Z'),
+      at(3, '2026-12-31T02:00:00Z'),
+      at(4, '2027-01-01T00:00:00Z'),
+      at(5, '2027-01-01T01:00:00Z')
+    ])
+
+    const r = await service.get('user-1', 2026)
+
+    expect(r.games.map(g => [g.igdbId, g.completedAt])).toEqual([
+      [1, '2026-12-30'],
+      [3, '2026-12-30'],
+      [2, '2026-12-31'],
+      [5, '2026-12-31']
+    ])
+    expect(repository.ratings).toHaveBeenCalledWith('user-1', [1, 3, 2, 5])
+  })
+
+  it('só abre o ano novo quando ele chega em Brasília', async () => {
+    const { service } = build(
+      [at(1, '2027-01-01T00:00:00Z')],
+      new Date('2027-01-01T01:00:00Z')
+    )
+
+    await expect(service.get('user-1', 2027)).rejects.toMatchObject({
       statusCode: 404
     })
   })

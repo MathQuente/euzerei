@@ -720,7 +720,7 @@ describe('XboxService.runImport', () => {
   })
 
   it('merges titles of the same IGDB game, keeping the best completion and latest play', async () => {
-    const finishedAt = new Date('2016-06-27T00:00:00.000Z')
+    const finishedAt = new Date('2016-06-27T12:00:00.000Z')
     const xboxApi = fakeXboxApi({
       getTitleHistory: vi.fn().mockResolvedValue([
         title({
@@ -1241,7 +1241,7 @@ describe('XboxService.runImport', () => {
   })
 
   it('marks a title with every achievement as played and completed', async () => {
-    const lastPlayedAt = new Date('2025-01-10T00:00:00.000Z')
+    const lastPlayedAt = new Date('2025-01-10T12:00:00.000Z')
     const xboxApi = fakeXboxApi({
       getTitleHistory: vi
         .fn()
@@ -1367,40 +1367,40 @@ describe('XboxService.runImport', () => {
       [
         {
           description: 'Kill 500 monsters',
-          unlockedAt: new Date('2017-08-05T00:00:00Z')
+          unlockedAt: new Date('2017-08-05T12:00:00Z')
         },
         {
           description: 'Watch the credits',
-          unlockedAt: new Date('2016-12-29T00:00:00Z')
+          unlockedAt: new Date('2016-12-29T12:00:00Z')
         }
       ],
-      new Date('2016-12-29T00:00:00Z')
+      new Date('2016-12-29T12:00:00Z')
     ],
     [
       'the last achievement earned when none describes the ending',
       [
         {
           description: 'Kill 500 monsters',
-          unlockedAt: new Date('2017-08-05T00:00:00Z')
+          unlockedAt: new Date('2017-08-05T12:00:00Z')
         },
         {
           description: 'Craft 5 items',
-          unlockedAt: new Date('2016-12-28T00:00:00Z')
+          unlockedAt: new Date('2016-12-28T12:00:00Z')
         }
       ],
-      new Date('2017-08-05T00:00:00Z')
+      new Date('2017-08-05T12:00:00Z')
     ],
     [
       'the last played date when no unlock dates are known',
       [],
-      new Date('2025-06-21T00:00:00Z')
+      new Date('2025-06-21T12:00:00Z')
     ]
   ])('dates a finished title by %s', async (_name, achievements, expected) => {
     const xboxApi = fakeXboxApi({
       getTitleHistory: vi.fn().mockResolvedValue([
         title({
           achievementProgress: 100,
-          lastPlayedAt: new Date('2025-06-21T00:00:00Z')
+          lastPlayedAt: new Date('2025-06-21T12:00:00Z')
         })
       ]),
       resolveProductIds: vi
@@ -1426,7 +1426,7 @@ describe('XboxService.runImport', () => {
 
   it('still imports a finished title when the achievement dates lookup fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const lastPlayedAt = new Date('2025-06-21T00:00:00Z')
+    const lastPlayedAt = new Date('2025-06-21T12:00:00Z')
     const xboxApi = fakeXboxApi({
       getTitleHistory: vi
         .fn()
