@@ -24,7 +24,7 @@ function match(text: string, pattern: RegExp) {
 describe('the admin limits mirror the code that enforces them', () => {
   it('the login route limit of both login routes', () => {
     const pattern =
-      /'\/login',\s*\{\s*config:\s*\{\s*rateLimit:\s*\{\s*max:\s*(\d+),\s*timeWindow:\s*'1 minute'/
+      /'\/login',\s*\{[^']*?config:\s*\{\s*rateLimit:\s*\{\s*max:\s*(\d+),\s*timeWindow:\s*'1 minute'/
     expect(Number(match(source('../routes/auth.ts'), pattern)[1])).toBe(
       LOGIN_ROUTE_LIMIT
     )
@@ -93,6 +93,6 @@ describe('the admin limits mirror the code that enforces them', () => {
   it('the limiter keys keep the format the screen reads', () => {
     // A tela de Segurança lê `rate-limitPOST/auth/login-<ip>`: o prefixo vem desta constante.
     expect(RATE_LIMIT_NAMESPACE).toBe('rate-limit')
-    expect(source('../server.ts')).toContain('nameSpace: RATE_LIMIT_NAMESPACE')
+    expect(source('../app.ts')).toContain('nameSpace: RATE_LIMIT_NAMESPACE')
   })
 })

@@ -69,6 +69,17 @@ Os dados do IGDB passam por três níveis:
 
 - Mapa detalhado do código, com rotas, schema, fluxo de autenticação e importações: [`docs/CODEBASE_MAP.md`](docs/CODEBASE_MAP.md)
 
+## API
+
+[`docs/openapi.json`](docs/openapi.json) descreve todas as rotas: o que cada uma aceita, o que responde e que sessão exige. No Postman, use **Import** e escolha o arquivo.
+
+Para navegar e testar no navegador, coloque `API_DOCS=true` no `.env` e abra http://localhost:3333/docs (desligado quando `NODE_ENV=production`).
+
+- Rotas de usuário usam o cookie `accessToken`: chame `POST /auth/login` antes. O navegador reenvia o cookie sozinho; ele é `Secure`, então em outro cliente confira se é enviado em `http://localhost`.
+- Rotas `/admin` usam `Authorization: Bearer <token>`, obtido em `POST /panel/auth/login`.
+
+Depois de mudar uma rota ou um schema, rode `npm run openapi`; um teste falha se o arquivo estiver desatualizado.
+
 ## Como rodar
 
 Pré-requisitos: Node 22 ou mais novo e Docker.
@@ -92,6 +103,7 @@ As variáveis básicas para subir a API são `DATABASE_URL`, `REDIS_URL`, `SECRE
 | `npm run dev` | API em modo watch |
 | `npm run build` | compila para `dist/` |
 | `npm start` | roda a versão compilada |
+| `npm run openapi` | regenera `docs/openapi.json` |
 | `npm test` | testes com Vitest |
 | `npm run lint` | lint com ESLint |
 | `npm run typecheck` | checagem de tipos com `tsc --noEmit` |

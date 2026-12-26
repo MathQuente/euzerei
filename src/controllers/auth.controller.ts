@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { LoginAttemptRecorder } from '../services/login-attempt-recorder'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { AuthService } from '../services/auth.service'
@@ -58,7 +59,7 @@ export class AuthController {
   }
 
   async createUser(request: FastifyRequest, reply: FastifyReply) {
-    const data = AuthSchema.RegisterBodySchema.parse(request.body)
+    const data = request.body as z.output<typeof AuthSchema.RegisterBodySchema>
 
     await this.authService.createUser(data)
 
@@ -69,7 +70,9 @@ export class AuthController {
   }
 
   async confirmRegistration(request: FastifyRequest, reply: FastifyReply) {
-    const { token } = AuthSchema.VerifyEmailBodySchema.parse(request.body)
+    const { token } = request.body as z.output<
+      typeof AuthSchema.VerifyEmailBodySchema
+    >
 
     const { accessToken, refreshToken, user } =
       await this.authService.confirmRegistration(token)
@@ -78,7 +81,9 @@ export class AuthController {
   }
 
   async loginHandler(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password } = AuthSchema.LoginBodySchema.parse(request.body)
+    const { email, password } = request.body as z.output<
+      typeof AuthSchema.LoginBodySchema
+    >
 
     const { user } = await this.loginAttempts.track(
       'APP',
@@ -95,7 +100,9 @@ export class AuthController {
   }
 
   async forgotPassword(request: FastifyRequest, reply: FastifyReply) {
-    const { email } = AuthSchema.ForgotPasswordBodySchema.parse(request.body)
+    const { email } = request.body as z.output<
+      typeof AuthSchema.ForgotPasswordBodySchema
+    >
 
     await this.authService.requestPasswordReset(email)
 
@@ -106,7 +113,9 @@ export class AuthController {
   }
 
   async validateResetToken(request: FastifyRequest, reply: FastifyReply) {
-    const { token } = AuthSchema.ResetTokenBodySchema.parse(request.body)
+    const { token } = request.body as z.output<
+      typeof AuthSchema.ResetTokenBodySchema
+    >
 
     const valid = await this.authService.isPasswordResetTokenValid(token)
 
@@ -114,9 +123,9 @@ export class AuthController {
   }
 
   async resetPassword(request: FastifyRequest, reply: FastifyReply) {
-    const { token, password } = AuthSchema.ResetPasswordBodySchema.parse(
-      request.body
-    )
+    const { token, password } = request.body as z.output<
+      typeof AuthSchema.ResetPasswordBodySchema
+    >
 
     await this.authService.resetPassword(token, password, request.ip)
 
@@ -124,7 +133,9 @@ export class AuthController {
   }
 
   async verifyEmail(request: FastifyRequest, reply: FastifyReply) {
-    const { token } = AuthSchema.VerifyEmailBodySchema.parse(request.body)
+    const { token } = request.body as z.output<
+      typeof AuthSchema.VerifyEmailBodySchema
+    >
 
     await this.authService.verifyEmail(token)
 
@@ -139,7 +150,9 @@ export class AuthController {
   }
 
   async changePassword(request: FastifyRequest, reply: FastifyReply) {
-    const body = AuthSchema.ChangePasswordBodySchema.parse(request.body)
+    const body = request.body as z.output<
+      typeof AuthSchema.ChangePasswordBodySchema
+    >
 
     let result: Awaited<ReturnType<AuthService['changePassword']>>
     try {
@@ -159,7 +172,9 @@ export class AuthController {
   }
 
   async requestEmailChange(request: FastifyRequest, reply: FastifyReply) {
-    const body = AuthSchema.EmailChangeBodySchema.parse(request.body)
+    const body = request.body as z.output<
+      typeof AuthSchema.EmailChangeBodySchema
+    >
 
     try {
       const result = await this.authService.requestEmailChange(
@@ -186,9 +201,9 @@ export class AuthController {
   }
 
   async confirmEmailChange(request: FastifyRequest, reply: FastifyReply) {
-    const { token } = AuthSchema.ConfirmEmailChangeBodySchema.parse(
-      request.body
-    )
+    const { token } = request.body as z.output<
+      typeof AuthSchema.ConfirmEmailChangeBodySchema
+    >
     const { email } = await this.authService.confirmEmailChange(token)
     return reply.status(200).send({ message: 'E-mail alterado.', email })
   }

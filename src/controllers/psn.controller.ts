@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { PsnService } from '../services/psn.service'
 import * as PsnSchema from '../schemas/psn.schema'
@@ -6,7 +7,9 @@ export class PsnController {
   constructor(private psnService: PsnService) {}
 
   async startVerification(request: FastifyRequest, reply: FastifyReply) {
-    const { onlineId } = PsnSchema.ConnectPsnBodySchema.parse(request.body)
+    const { onlineId } = request.body as z.output<
+      typeof PsnSchema.ConnectPsnBodySchema
+    >
     const userId = request.user.userId
 
     const result = await this.psnService.startPsnVerification(userId, onlineId)

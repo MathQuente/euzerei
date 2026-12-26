@@ -126,7 +126,7 @@ describe('HTTP validation with the real schemas', () => {
     }
   )
 
-  it('returns per-field messages when the controller parses the body (auth routes)', async () => {
+  it('returns per-field messages when the schema is parsed by hand (auth routes)', async () => {
     const app = buildApp()
     const errorOf = async (payload: object) => {
       const response = await app.inject({
@@ -156,7 +156,7 @@ describe('HTTP validation with the real schemas', () => {
     expect(ok.json()).toEqual({ email: 'ana@mail.com' })
   })
 
-  it('keeps the root-level refine message under _form when the controller parses the body', async () => {
+  it('keeps the root-level refine message under _form when the schema is parsed by hand', async () => {
     const app = buildApp()
     const patch = (payload: object) =>
       app.inject({ method: 'PATCH', url: '/platform-parse', payload })

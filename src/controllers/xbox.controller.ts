@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import crypto from 'node:crypto'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { XboxService } from '../services/xbox.service'
@@ -91,9 +92,9 @@ export class XboxController {
     const userId = request.user.userId
 
     const { accountId } = request.params as { accountId: string }
-    const { preferredConsole } = XboxSchema.SetPreferredConsoleBodySchema.parse(
-      request.body
-    )
+    const { preferredConsole } = request.body as z.output<
+      typeof XboxSchema.SetPreferredConsoleBodySchema
+    >
 
     const result = await this.xboxService.setPreferredConsole(
       userId,

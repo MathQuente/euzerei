@@ -11,6 +11,7 @@ import { adminReviewsRoutes } from './admin-reviews'
 import { adminHealthRoutes } from './admin-health'
 import { adminImportsRoutes, adminQueuesRoutes } from './admin-imports'
 import { userRateLimit } from '../utils/user-rate-limit'
+import { PanelPasswordBodySchema } from '../schemas/auth.schema'
 
 export async function adminRoutes(app: FastifyInstance) {
   app.addHook('onRequest', app.authenticateAdmin)
@@ -26,6 +27,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/me/password',
     {
+      schema: { body: PanelPasswordBodySchema },
       config: { rateLimit: userRateLimit('panel-password', 10, '15 minutes') }
     },
     async (request, reply) => panelAuthController.changePassword(request, reply)

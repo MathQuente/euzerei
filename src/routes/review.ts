@@ -24,8 +24,9 @@ export async function reviewRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: ReviewSchema.ReviewBodySchema,
         params: ReviewSchema.ReviewParamsSchema,
         response: {
           200: ReviewSchema.UpsertReviewResponseSchema,
@@ -41,7 +42,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: ReviewSchema.ReviewParamsSchema,
         response: {
@@ -56,7 +57,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: ReviewSchema.ReviewParamsSchema,
         response: {
@@ -93,7 +94,7 @@ export async function reviewRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/:igdbId/community',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       schema: {
         params: ReviewSchema.ReviewParamsSchema,
         querystring: ReviewSchema.CommunityReviewsQueryStringSchema,

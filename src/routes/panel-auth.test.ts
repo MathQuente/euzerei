@@ -1,3 +1,4 @@
+import { setupZodTypeProvider } from '../utils/validator-compiler'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fastify, { FastifyInstance } from 'fastify'
 import { ClientError } from '../errors/client-error'
@@ -34,6 +35,7 @@ async function buildApp(
   authenticateAdmin: FastifyInstance['authenticateAdmin']
 ) {
   const app = fastify()
+  setupZodTypeProvider(app)
   app.setErrorHandler(errorHandler)
   app.decorate('authenticateAdmin', authenticateAdmin)
   const routes: CapturedRoute[] = []

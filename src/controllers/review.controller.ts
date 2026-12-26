@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { ReviewService } from '../services/review.service'
 import * as ReviewSchema from '../schemas/review.schema'
@@ -6,8 +7,12 @@ export class ReviewController {
   constructor(private reviewService: ReviewService) {}
 
   async upsertReview(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = ReviewSchema.ReviewParamsSchema.parse(request.params)
-    const { text } = ReviewSchema.ReviewBodySchema.parse(request.body)
+    const { igdbId } = request.params as z.output<
+      typeof ReviewSchema.ReviewParamsSchema
+    >
+    const { text } = request.body as z.output<
+      typeof ReviewSchema.ReviewBodySchema
+    >
     const userId = request.user.userId
 
     const { review } = await this.reviewService.upsertReview(
@@ -20,7 +25,9 @@ export class ReviewController {
   }
 
   async getOwnReview(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = ReviewSchema.ReviewParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof ReviewSchema.ReviewParamsSchema
+    >
     const userId = request.user.userId
 
     const { review } = await this.reviewService.findOwnReview(igdbId, userId)
@@ -29,7 +36,9 @@ export class ReviewController {
   }
 
   async deleteReview(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = ReviewSchema.ReviewParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof ReviewSchema.ReviewParamsSchema
+    >
     const userId = request.user.userId
 
     await this.reviewService.deleteReview(igdbId, userId)
@@ -38,10 +47,12 @@ export class ReviewController {
   }
 
   async reportReview(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId, authorId } = ReviewSchema.ReportReviewParamsSchema.parse(
-      request.params
-    )
-    const { reason } = ReviewSchema.ReportReviewBodySchema.parse(request.body)
+    const { igdbId, authorId } = request.params as z.output<
+      typeof ReviewSchema.ReportReviewParamsSchema
+    >
+    const { reason } = request.body as z.output<
+      typeof ReviewSchema.ReportReviewBodySchema
+    >
 
     const result = await this.reviewService.reportReview(
       igdbId,
@@ -54,9 +65,12 @@ export class ReviewController {
   }
 
   async getCommunityReviews(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = ReviewSchema.ReviewParamsSchema.parse(request.params)
-    const { pageIndex, limit } =
-      ReviewSchema.CommunityReviewsQueryStringSchema.parse(request.query)
+    const { igdbId } = request.params as z.output<
+      typeof ReviewSchema.ReviewParamsSchema
+    >
+    const { pageIndex, limit } = request.query as z.output<
+      typeof ReviewSchema.CommunityReviewsQueryStringSchema
+    >
 
     const viewerId =
       (request.user as { userId?: string } | undefined)?.userId ?? null

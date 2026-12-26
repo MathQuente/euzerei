@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import {
   BlockParamsSchema,
@@ -25,7 +26,7 @@ export class AdminSecurityController {
   }
 
   async releaseBlock(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = BlockParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof BlockParamsSchema>
 
     return reply.send(
       await this.adminSecurityService.releaseBlock(id, {
@@ -36,7 +37,7 @@ export class AdminSecurityController {
   }
 
   async endSession(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = SessionParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof SessionParamsSchema>
 
     return reply.send(
       await this.adminSecurityService.endSession(id, {

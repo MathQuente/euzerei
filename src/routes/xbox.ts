@@ -23,7 +23,7 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/oauth',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: {
         response: {
@@ -39,7 +39,8 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.get(
     '/oauth/callback',
     {
-      preHandler: [app.authenticate],
+      schema: { querystring: XboxSchema.XboxCallbackQuerySchema },
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
     },
     async (request, reply) => xboxController.linkCallback(request, reply)
@@ -48,7 +49,7 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/:accountId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: XboxSchema.DisconnectParamsSchema,
         body: XboxSchema.SetPreferredConsoleBodySchema,
@@ -66,7 +67,7 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:accountId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: XboxSchema.DisconnectParamsSchema,
         response: {
@@ -82,7 +83,7 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           202: XboxSchema.StartImportResponseSchema,
@@ -100,7 +101,7 @@ export async function xboxRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: XboxSchema.ImportStatusResponseSchema,

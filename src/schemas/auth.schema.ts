@@ -83,3 +83,15 @@ export const ResetPasswordBodySchema = z.object({
   token: z.string().min(1).max(256),
   password: PasswordSchema
 })
+
+const rawValue = z.unknown().optional()
+
+export const OAuthStartQuerySchema = z.looseObject({
+  acceptedTerms: rawValue
+})
+
+export const OAuthCallbackQuerySchema = z.looseObject({
+  state: rawValue,
+  code: rawValue,
+  error: rawValue
+})

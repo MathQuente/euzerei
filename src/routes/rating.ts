@@ -24,8 +24,9 @@ export async function ratingRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: RatingSchema.RatingBodySchema,
         params: RatingSchema.RatingParamsSchema,
         response: {
           201: RatingSchema.CreateRatingResponseSchema,
@@ -42,7 +43,7 @@ export async function ratingRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: RatingSchema.RatingParamsSchema,
         response: {
@@ -72,7 +73,7 @@ export async function ratingRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: RatingSchema.RatingParamsSchema,
         response: {

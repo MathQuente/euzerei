@@ -4,6 +4,13 @@ import { AdminCatalogController } from '../controllers/admin-catalog.controller'
 import { AdminCatalogRepository } from '../repositories/admin-catalog.repository'
 import { AdminCatalogRunService } from '../services/admin-catalog-run.service'
 import { AdminCatalogService } from '../services/admin-catalog.service'
+import {
+  CatalogJobParamsSchema,
+  CatalogRunBodySchema,
+  CatalogSearchQuerySchema,
+  CatalogGameParamsSchema,
+  CatalogTopAddedQuerySchema
+} from '../schemas/admin-catalog.schema'
 
 let shared: AdminCatalogService | undefined
 
@@ -33,8 +40,10 @@ export async function adminCatalogRoutes(app: FastifyInstance) {
     controller.summary(request, reply)
   )
   typed.get('/jobs', async (request, reply) => controller.jobs(request, reply))
-  typed.post('/jobs/:key/run', async (request, reply) =>
-    controller.runJob(request, reply)
+  typed.post(
+    '/jobs/:key/run',
+    { schema: { params: CatalogJobParamsSchema, body: CatalogRunBodySchema } },
+    async (request, reply) => controller.runJob(request, reply)
   )
   typed.get('/runs/current', async (request, reply) =>
     controller.currentRun(request, reply)
@@ -42,13 +51,19 @@ export async function adminCatalogRoutes(app: FastifyInstance) {
   typed.post('/runs/current/cancel', async (request, reply) =>
     controller.cancelRun(request, reply)
   )
-  typed.get('/games', async (request, reply) =>
-    controller.search(request, reply)
+  typed.get(
+    '/games',
+    { schema: { querystring: CatalogSearchQuerySchema } },
+    async (request, reply) => controller.search(request, reply)
   )
-  typed.get('/games/:igdbId', async (request, reply) =>
-    controller.game(request, reply)
+  typed.get(
+    '/games/:igdbId',
+    { schema: { params: CatalogGameParamsSchema } },
+    async (request, reply) => controller.game(request, reply)
   )
-  typed.get('/top-added', async (request, reply) =>
-    controller.topAdded(request, reply)
+  typed.get(
+    '/top-added',
+    { schema: { querystring: CatalogTopAddedQuerySchema } },
+    async (request, reply) => controller.topAdded(request, reply)
   )
 }

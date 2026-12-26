@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { UserGamePlatformService } from '../services/user-game-platform.service'
 import * as UserSchema from '../schemas/user.schema'
@@ -6,7 +7,9 @@ export class UserGamePlatformController {
   constructor(private userGamePlatformService: UserGamePlatformService) {}
 
   async getPlatforms(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
 
     const result = await this.userGamePlatformService.getPlatforms(
@@ -22,7 +25,9 @@ export class UserGamePlatformController {
       igdbId,
       platform,
       console: gameConsole
-    } = UserSchema.UserGamePlatformParamsSchema.parse(request.params)
+    } = request.params as z.output<
+      typeof UserSchema.UserGamePlatformParamsSchema
+    >
     const userId = request.user.userId
 
     const result = await this.userGamePlatformService.addPlatform(
@@ -40,10 +45,12 @@ export class UserGamePlatformController {
       igdbId,
       platform,
       console: gameConsole
-    } = UserSchema.UserGamePlatformParamsSchema.parse(request.params)
-    const patch = UserSchema.UserGamePlatformUpdateBodySchema.parse(
-      request.body
-    )
+    } = request.params as z.output<
+      typeof UserSchema.UserGamePlatformParamsSchema
+    >
+    const patch = request.body as z.output<
+      typeof UserSchema.UserGamePlatformUpdateBodySchema
+    >
     const userId = request.user.userId
 
     const result = await this.userGamePlatformService.updatePlatform(
@@ -62,7 +69,9 @@ export class UserGamePlatformController {
       igdbId,
       platform,
       console: gameConsole
-    } = UserSchema.UserGamePlatformParamsSchema.parse(request.params)
+    } = request.params as z.output<
+      typeof UserSchema.UserGamePlatformParamsSchema
+    >
     const userId = request.user.userId
 
     const result = await this.userGamePlatformService.removePlatform(

@@ -1,8 +1,9 @@
-import type { FastifyError, FastifyInstance } from 'fastify'
+import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify'
 import { ClientError } from './errors/client-error'
 import { z, ZodError } from 'zod'
 import { IGDBRequestError } from './errors/igdb-request-error'
 import { sendProblem } from './utils/problem'
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod'
 
 type FastifyErrorHandler = FastifyInstance['errorHandler']
 
@@ -17,16 +18,28 @@ const CLIENT_ERROR_MESSAGES: Record<number, string> = {
   429: 'Too many requests'
 }
 
+function sendInvalidInput(reply: FastifyReply, error: object) {
+  return sendProblem(reply, 400, { message: 'Invalid input', error })
+}
+
 export const errorHandler: FastifyErrorHandler = (error, request, reply) => {
   if (error instanceof ZodError) {
     const { fieldErrors, formErrors } = z.flattenError(error)
-    return sendProblem(reply, 400, {
-      message: 'Invalid input',
-      error:
-        formErrors.length > 0
-          ? { ...fieldErrors, _form: formErrors }
-          : fieldErrors
-    })
+    return sendInvalidInput(
+      reply,
+      formErrors.length > 0
+        ? { ...fieldErrors, _form: formErrors }
+        : fieldErrors
+    )
+  }
+
+  if (hasZodFastifySchemaValidationErrors(error)) {
+    const fields: Record<string, string[]> = {}
+    for (const issue of error.validation) {
+      const field = issue.instancePath.split('/')[1] || '_form'
+      ;(fields[field] ??= []).push(issue.message ?? 'Invalid input')
+    }
+    return sendInvalidInput(reply, fields)
   }
 
   if (error instanceof ClientError) {

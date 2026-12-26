@@ -18,7 +18,7 @@ export async function steamRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/openid',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: {
         response: {
@@ -33,7 +33,8 @@ export async function steamRoutes(app: FastifyInstance) {
   app.get(
     '/openid/callback',
     {
-      preHandler: [app.authenticate],
+      schema: { querystring: SteamSchema.SteamCallbackQuerySchema },
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
     },
     async (request, reply) => steamController.linkCallback(request, reply)
@@ -42,7 +43,7 @@ export async function steamRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:accountId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: SteamSchema.DisconnectParamsSchema,
         response: {
@@ -58,7 +59,7 @@ export async function steamRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           202: SteamSchema.StartImportResponseSchema,
@@ -75,7 +76,7 @@ export async function steamRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: SteamSchema.ImportStatusResponseSchema,

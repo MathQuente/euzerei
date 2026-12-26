@@ -11,7 +11,7 @@ export async function wrappedRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/:year',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: WrappedSchema.WrappedParamsSchema,
         response: {

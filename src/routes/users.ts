@@ -62,7 +62,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/image-upload-signature',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: { rateLimit: userRateLimit('image-upload', 10) },
       schema: {
         response: {
@@ -79,7 +79,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/platforms/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: platformResponses
@@ -92,7 +92,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().put(
     '/platforms/:igdbId/:platform/:console',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGamePlatformParamsSchema,
         response: platformResponses
@@ -105,8 +105,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/platforms/:igdbId/:platform/:console',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGamePlatformUpdateBodySchema,
         params: UserSchema.UserGamePlatformParamsSchema,
         response: platformResponses
       }
@@ -118,7 +119,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/platforms/:igdbId/:platform/:console',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGamePlatformParamsSchema,
         response: platformResponses
@@ -131,7 +132,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/me',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: UserSchema.GetMeResponseSchema,
@@ -146,7 +147,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/handle-available',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: UserSchema.HandleAvailableQuerySchema,
         response: {
@@ -208,7 +209,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().put(
     '/favorites',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         body: UserSchema.SetFavoritesBodySchema,
         response: {
@@ -270,8 +271,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/games/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGameBodySchema,
         params: UserSchema.UserGameParamsSchema,
         response: {
           201: UserSchema.AddGameResponseSchema,
@@ -288,7 +290,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/games/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: {
@@ -305,8 +307,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/gameStatus/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGameBodySchema,
         params: UserSchema.UserGameParamsSchema,
         response: {
           200: UserSchema.UpdateUserGameStatusResponseSchema,
@@ -322,7 +325,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/gameStatus/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: {
@@ -338,7 +341,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().put(
     '/endless/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         body: UserSchema.UserGameEndlessBodySchema,
@@ -355,7 +358,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().put(
     '/hundred-percent/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         body: UserSchema.UserGameHundredPercentBodySchema,
@@ -373,7 +376,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/roulette',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: UserSchema.RouletteQueryStringSchema,
         response: {
@@ -389,7 +392,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/userGames',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: UserSchema.QueryStringSchema,
         response: {
@@ -405,7 +408,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         body: UserSchema.UpdateUserBodySchema,
         response: {
@@ -421,7 +424,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '',
     {
-      preHandler: [app.authenticate, requireRecentAuth],
+      preValidation: [app.authenticate, requireRecentAuth],
       schema: {
         response: {
           200: UserSchema.DeleteUserResponseSchema,
@@ -436,7 +439,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/playedCount/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: {
@@ -452,8 +455,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/playedCount/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGamePlayedCountUpdateBodySchema,
         params: UserSchema.UserGameParamsSchema,
         response: {
           200: UserSchema.GetUserGameStatsResponse,
@@ -469,7 +473,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/hoursPlayed/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: {
@@ -485,8 +489,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/hoursPlayed/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGameHoursUpdateBodySchema,
         params: UserSchema.UserGameParamsSchema,
         response: {
           200: UserSchema.GetUserGameHoursResponse,
@@ -502,7 +507,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/completedAt/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: UserSchema.UserGameParamsSchema,
         response: {
@@ -519,8 +524,9 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/completedAt/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
+        body: UserSchema.UserGameCompletedAtUpdateBodySchema,
         params: UserSchema.UserGameParamsSchema,
         response: {
           200: UserSchema.GetUserGameCompletedAtResponse,
@@ -537,7 +543,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/featuredGames',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: UserSchema.GetGamesToDisplayResponseSchema,

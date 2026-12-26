@@ -7,6 +7,15 @@ import { AdminRepository } from '../repositories/admin.repository'
 import { ImportQueueRepository } from '../repositories/import-queue.repository'
 import { AdminImportRunsService } from '../services/admin-import-runs.service'
 import { AdminImportsService } from '../services/admin-imports.service'
+import {
+  ImportListQuerySchema,
+  ImportRunsSummaryQuerySchema
+} from '../schemas/admin-imports.schema'
+import {
+  QueueStoreParamsSchema,
+  FailedJobParamsSchema,
+  FailedJobsQuerySchema
+} from '../schemas/admin-queues.schema'
 
 let shared: AdminImportsController | undefined
 let sharedRuns: AdminImportRunsController | undefined
@@ -27,15 +36,21 @@ export async function adminImportsRoutes(app: FastifyInstance) {
   const runs = sharedRuns
   const typed = app.withTypeProvider<ZodTypeProvider>()
 
-  typed.get('/', async (request, reply) => controller.list(request, reply))
+  typed.get(
+    '/',
+    { schema: { querystring: ImportListQuerySchema } },
+    async (request, reply) => controller.list(request, reply)
+  )
   typed.get('/summary', async (request, reply) =>
     controller.summary(request, reply)
   )
   typed.get('/failures', async (request, reply) =>
     controller.failures(request, reply)
   )
-  typed.get('/runs/summary', async (request, reply) =>
-    runs.summary(request, reply)
+  typed.get(
+    '/runs/summary',
+    { schema: { querystring: ImportRunsSummaryQuerySchema } },
+    async (request, reply) => runs.summary(request, reply)
   )
 }
 
@@ -45,19 +60,29 @@ export async function adminQueuesRoutes(app: FastifyInstance) {
   app
     .withTypeProvider<ZodTypeProvider>()
     .get('/', async (request, reply) => controller.queues(request, reply))
-    .get('/failed', async (request, reply) =>
-      controller.failedJobs(request, reply)
+    .get(
+      '/failed',
+      { schema: { querystring: FailedJobsQuerySchema } },
+      async (request, reply) => controller.failedJobs(request, reply)
     )
-    .post('/:store/jobs/:id/retry', async (request, reply) =>
-      controller.retryJob(request, reply)
+    .post(
+      '/:store/jobs/:id/retry',
+      { schema: { params: FailedJobParamsSchema } },
+      async (request, reply) => controller.retryJob(request, reply)
     )
-    .delete('/:store/jobs/:id', async (request, reply) =>
-      controller.discardJob(request, reply)
+    .delete(
+      '/:store/jobs/:id',
+      { schema: { params: FailedJobParamsSchema } },
+      async (request, reply) => controller.discardJob(request, reply)
     )
-    .post('/:store/pause', async (request, reply) =>
-      controller.pauseQueue(request, reply)
+    .post(
+      '/:store/pause',
+      { schema: { params: QueueStoreParamsSchema } },
+      async (request, reply) => controller.pauseQueue(request, reply)
     )
-    .post('/:store/resume', async (request, reply) =>
-      controller.resumeQueue(request, reply)
+    .post(
+      '/:store/resume',
+      { schema: { params: QueueStoreParamsSchema } },
+      async (request, reply) => controller.resumeQueue(request, reply)
     )
 }

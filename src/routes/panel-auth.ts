@@ -7,6 +7,7 @@ import { CacheRepository } from '../repositories/cache.repository'
 import { AuditService } from '../services/audit.service'
 import { AuthService } from '../services/auth.service'
 import { PanelAuthService } from '../services/panel-auth.service'
+import { LoginBodySchema } from '../schemas/auth.schema'
 
 export function buildPanelAuthController(app: FastifyInstance) {
   const cacheRepository = new CacheRepository()
@@ -31,6 +32,7 @@ export async function panelAuthRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/login',
     {
+      schema: { body: LoginBodySchema },
       config: {
         rateLimit: {
           max: 3,
@@ -45,7 +47,7 @@ export async function panelAuthRoutes(app: FastifyInstance) {
     .withTypeProvider<ZodTypeProvider>()
     .post(
       '/logout',
-      { preHandler: [app.authenticateAdmin] },
+      { preValidation: [app.authenticateAdmin] },
       async (request, reply) => controller.logout(request, reply)
     )
 }
