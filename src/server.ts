@@ -20,6 +20,7 @@ import { steamRoutes } from './routes/steam'
 import { psnRoutes } from './routes/psn'
 import { xboxRoutes } from './routes/xbox'
 import { followRoutes } from './routes/follow'
+import { listRoutes } from './routes/lists'
 import { notificationRoutes } from './routes/notifications'
 import { wrappedRoutes } from './routes/wrapped'
 import { wishlistReleaseJob } from './jobs/wishlist-release.job'
@@ -193,6 +194,7 @@ export class Server {
     this.app.register(xboxRoutes, { prefix: '/users/xbox' })
     this.app.register(userGameStatusRoutes, { prefix: '/status' })
     this.app.register(followRoutes, { prefix: '/follows' })
+    this.app.register(listRoutes)
     this.app.register(notificationRoutes, { prefix: '/notifications' })
     this.app.register(wrappedRoutes, { prefix: '/users/me/retrospectiva' })
     this.app.register(panelAuthRoutes, { prefix: '/panel/auth' })
