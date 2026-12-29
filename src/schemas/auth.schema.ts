@@ -87,7 +87,19 @@ export const ResetPasswordBodySchema = z.object({
 const rawValue = z.unknown().optional()
 
 export const OAuthStartQuerySchema = z.looseObject({
-  acceptedTerms: rawValue
+  acceptedTerms: rawValue,
+  client: rawValue,
+  code_challenge: rawValue
+})
+
+export const AppExchangeBodySchema = z.object({
+  code: z.string().min(1).max(256),
+  codeVerifier: z.string().min(43).max(128)
+})
+
+export const AppGoogleBodySchema = z.object({
+  idToken: z.string().min(1).max(4096),
+  acceptedTerms: z.boolean().default(false)
 })
 
 export const OAuthCallbackQuerySchema = z.looseObject({

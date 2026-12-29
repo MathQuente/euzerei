@@ -10,17 +10,23 @@ export function parseAcceptedTerms(value: unknown): boolean {
 export interface OAuthState {
   acceptedTerms: boolean
   linkUserId?: string
+  appChallenge?: string
 }
 
 export async function saveOAuthState(
   cache: Pick<CacheRepository, 'set'>,
   state: string,
   acceptedTerms: boolean,
-  linkUserId?: string
+  linkUserId?: string,
+  appChallenge?: string
 ) {
   await cache.set(
     oauthStateKey(state),
-    linkUserId ? { acceptedTerms, linkUserId } : { acceptedTerms },
+    {
+      acceptedTerms,
+      ...(linkUserId ? { linkUserId } : {}),
+      ...(appChallenge ? { appChallenge } : {})
+    },
     OAUTH_STATE_TTL_SECONDS
   )
 }
@@ -34,7 +40,13 @@ export async function readOAuthState(
 
   const fields = typeof stored === 'object' ? (stored as OAuthState) : null
   const acceptedTerms = fields?.acceptedTerms === true
-  return typeof fields?.linkUserId === 'string'
-    ? { acceptedTerms, linkUserId: fields.linkUserId }
-    : { acceptedTerms }
+  return {
+    acceptedTerms,
+    ...(typeof fields?.linkUserId === 'string'
+      ? { linkUserId: fields.linkUserId }
+      : {}),
+    ...(typeof fields?.appChallenge === 'string'
+      ? { appChallenge: fields.appChallenge }
+      : {})
+  }
 }

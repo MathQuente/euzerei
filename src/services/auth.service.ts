@@ -1,3 +1,9 @@
+import {
+  APP_AUTH_CODE_TTL_SECONDS,
+  appAuthCodeKey,
+  matchesCodeChallenge,
+  type SessionClient
+} from '../utils/app-auth'
 import { JWT } from '@fastify/jwt'
 import { AuthRepository } from '../repositories/auth.repository'
 import { CacheRepository } from '../repositories/cache.repository'
@@ -102,6 +108,25 @@ function getDummyPasswordHash() {
   return dummyPasswordHash
 }
 
+const WEB_REFRESH_DAYS = 7
+const APP_REFRESH_DAYS = 90
+
+interface GoogleProfile {
+  sub: string
+  email: string
+  email_verified?: boolean
+  name: string
+  picture: string
+}
+
+interface DiscordProfile {
+  id: string
+  email: string
+  verified?: boolean
+  username: string
+  avatar: string | null
+}
+
 const PROVIDER_ALREADY_LINKED_MESSAGE =
   'Este email já está vinculado a outra conta desse provedor.'
 
@@ -119,24 +144,30 @@ export class AuthService {
     )
   ) {}
 
-  private signTokens(userId: string) {
+  private signTokens(userId: string, client?: SessionClient) {
     const accessToken = this.jwt.sign(
       { userId, tokenType: 'access' },
       { expiresIn: '15m' }
     )
 
+    const days = client === 'app' ? APP_REFRESH_DAYS : WEB_REFRESH_DAYS
     const refreshToken = this.jwt.sign(
-      { userId, tokenType: 'refresh', jti: crypto.randomUUID() },
-      { expiresIn: '7d' }
+      {
+        userId,
+        tokenType: 'refresh',
+        jti: crypto.randomUUID(),
+        ...(client ? { client } : {})
+      },
+      { expiresIn: `${days}d` }
     )
 
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
 
     return { accessToken, refreshToken, expiresAt }
   }
 
-  async generateTokens(userId: string) {
-    const tokens = this.signTokens(userId)
+  async generateTokens(userId: string, client?: SessionClient) {
+    const tokens = this.signTokens(userId, client)
 
     await this.authRepository.saveToken(
       tokens.refreshToken,
@@ -208,6 +239,11 @@ export class AuthService {
     }
   }
 
+  private sessionClientOf(refreshToken: string): SessionClient | undefined {
+    const claims = this.jwt.verify(refreshToken) as { client?: unknown }
+    return claims.client === 'app' ? 'app' : undefined
+  }
+
   async refreshTokens(refreshToken: string) {
     const userId = await this.validateRefreshToken(refreshToken)
 
@@ -215,7 +251,7 @@ export class AuthService {
       accessToken,
       refreshToken: newRefreshToken,
       expiresAt
-    } = this.signTokens(userId)
+    } = this.signTokens(userId, this.sessionClientOf(refreshToken))
 
     await this.authRepository.rotateToken(
       refreshToken,
@@ -445,14 +481,27 @@ export class AuthService {
     }
   }
 
-  async loginWithGoogle(
-    profile: {
-      sub: string
-      email: string
-      email_verified?: boolean
-      name: string
-      picture: string
-    },
+  async loginWithGoogle(profile: GoogleProfile, acceptedTerms: boolean) {
+    const user = await this.resolveGoogleUser(profile, acceptedTerms)
+
+    const { accessToken, refreshToken, expiresAt } = await this.generateTokens(
+      user.id
+    )
+    await this.recentAuthService.mark(user.id)
+
+    return { user, accessToken, refreshToken, expiresAt }
+  }
+
+  /** Login nativo: o app já fala direto com a API, sem código intermediário. */
+  async loginWithGoogleForApp(profile: GoogleProfile, acceptedTerms: boolean) {
+    const user = await this.resolveGoogleUser(profile, acceptedTerms)
+    const tokens = await this.generateTokens(user.id, 'app')
+    await this.recentAuthService.mark(user.id)
+    return { ...tokens, user: { id: user.id } }
+  }
+
+  private async resolveGoogleUser(
+    profile: GoogleProfile,
     acceptedTerms: boolean
   ) {
     let user = await this.authRepository.findUserByGoogleId(profile.sub)
@@ -515,22 +564,19 @@ export class AuthService {
       }
     }
 
-    const { accessToken, refreshToken, expiresAt } = await this.generateTokens(
-      user.id
-    )
-    await this.recentAuthService.mark(user.id)
-
-    return { user, accessToken, refreshToken, expiresAt }
+    return user
   }
 
-  async loginWithDiscord(
-    discordUser: {
-      id: string
-      email: string
-      verified?: boolean
-      username: string
-      avatar: string | null
-    },
+  async loginWithDiscord(discordUser: DiscordProfile, acceptedTerms: boolean) {
+    const user = await this.resolveDiscordUser(discordUser, acceptedTerms)
+
+    const tokens = await this.generateTokens(user.id)
+    await this.recentAuthService.mark(user.id)
+    return tokens
+  }
+
+  private async resolveDiscordUser(
+    discordUser: DiscordProfile,
     acceptedTerms: boolean
   ) {
     let user = await this.authRepository.findByDiscordId(discordUser.id)
@@ -592,9 +638,60 @@ export class AuthService {
       }
     }
 
-    const tokens = await this.generateTokens(user.id)
-    await this.recentAuthService.mark(user.id)
-    return tokens
+    return user
+  }
+
+  /**
+   * O navegador do login não é o app: em vez de cookie, sai um código curto e
+   * preso ao desafio PKCE. A sessão só nasce na troca.
+   */
+  async authorizeForApp(
+    ...[provider, profile, acceptedTerms, challenge]:
+      | [
+          provider: 'google',
+          profile: GoogleProfile,
+          acceptedTerms: boolean,
+          challenge: string
+        ]
+      | [
+          provider: 'discord',
+          profile: DiscordProfile,
+          acceptedTerms: boolean,
+          challenge: string
+        ]
+  ) {
+    const user =
+      provider === 'google'
+        ? await this.resolveGoogleUser(profile as GoogleProfile, acceptedTerms)
+        : await this.resolveDiscordUser(
+            profile as DiscordProfile,
+            acceptedTerms
+          )
+
+    const code = randomToken()
+    await this.cacheRepository.set(
+      appAuthCodeKey(code),
+      { userId: user.id, challenge },
+      APP_AUTH_CODE_TTL_SECONDS
+    )
+    return code
+  }
+
+  async exchangeAppCode(code: string, codeVerifier: string) {
+    const stored = (await this.cacheRepository.getdel(
+      appAuthCodeKey(code)
+    )) as {
+      userId: string
+      challenge: string
+    } | null
+
+    if (!stored || !matchesCodeChallenge(codeVerifier, stored.challenge)) {
+      throw new ClientError('Código de login inválido ou expirado.', 401)
+    }
+
+    const tokens = await this.generateTokens(stored.userId, 'app')
+    await this.recentAuthService.mark(stored.userId)
+    return { ...tokens, user: { id: stored.userId } }
   }
 
   async validateUser(email: string, password: string, ip: string) {
@@ -817,7 +914,8 @@ export class AuthService {
 
   async changePassword(
     userId: string,
-    input: { currentPassword?: string; newPassword: string }
+    input: { currentPassword?: string; newPassword: string },
+    client?: SessionClient
   ) {
     const user = await this.authRepository.findPasswordState(userId)
     if (!user) throw new ClientError('Conta não encontrada.', 404)
@@ -827,7 +925,7 @@ export class AuthService {
     await this.replacePassword(user, input.newPassword)
 
     await this.revokeAllSessions(userId)
-    const tokens = await this.generateTokens(userId)
+    const tokens = await this.generateTokens(userId, client)
     await this.recentAuthService.mark(userId)
 
     this.notifyPasswordChanged(user)
@@ -1193,7 +1291,8 @@ export class AuthService {
   async unlinkProvider(
     userId: string,
     provider: OAuthProvider,
-    currentPassword?: string
+    currentPassword?: string,
+    client?: SessionClient
   ) {
     const label = PROVIDER_LABEL[provider]
     const user = await this.authRepository.findProviderState(userId)
@@ -1255,7 +1354,7 @@ export class AuthService {
       )
     )
 
-    const tokens = await this.generateTokens(userId)
+    const tokens = await this.generateTokens(userId, client)
     await this.recentAuthService.mark(userId)
     return tokens
   }
