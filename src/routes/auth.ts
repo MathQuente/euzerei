@@ -29,8 +29,15 @@ import {
   EmailChangeBodySchema,
   ConfirmEmailChangeBodySchema,
   OAuthStartQuerySchema,
-  OAuthCallbackQuerySchema
+  OAuthCallbackQuerySchema,
+  AppExchangeBodySchema,
+  AppGoogleBodySchema
 } from '../schemas/auth.schema'
+import {
+  appRedirectUrl,
+  isCodeChallenge,
+  sessionClientArgs
+} from '../utils/app-auth'
 const OAUTH_STATE_COOKIE = 'oauth_state'
 
 function setOAuthStateCookie(reply: FastifyReply, state: string) {
@@ -253,6 +260,45 @@ export async function authRoutes(app: FastifyInstance) {
       authController.resendEmailVerification(request, reply)
   )
 
+  /** O state diz se quem começou foi o app; sem state legível, vai ao site. */
+  async function oauthFailureUrl(state: unknown, error: string) {
+    const stored =
+      typeof state === 'string' && state
+        ? await readOAuthState(cacheRepository, state).catch(() => null)
+        : null
+    return stored?.appChallenge
+      ? appRedirectUrl({ error })
+      : `${process.env.FRONTEND_URL}/auth?error=${error}`
+  }
+
+  async function startOAuth(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    buildUrl: (state: string) => string
+  ) {
+    const query = request.query as {
+      acceptedTerms?: unknown
+      client?: unknown
+      code_challenge?: unknown
+    }
+    const fromApp = query.client === 'app'
+    if (fromApp && !isCodeChallenge(query.code_challenge)) {
+      return reply.redirect(appRedirectUrl({ error: 'oauth_failed' }))
+    }
+
+    const state = crypto.randomBytes(16).toString('hex')
+    await saveOAuthState(
+      cacheRepository,
+      state,
+      parseAcceptedTerms(query.acceptedTerms),
+      undefined,
+      fromApp ? (query.code_challenge as string) : undefined
+    )
+    setOAuthStateCookie(reply, state)
+
+    return reply.redirect(buildUrl(state))
+  }
+
   async function redirectDeniedLink(
     provider: OAuthProvider,
     request: FastifyRequest,
@@ -320,7 +366,8 @@ export async function authRoutes(app: FastifyInstance) {
           tokens = await authService.unlinkProvider(
             request.user.userId,
             provider,
-            request.body?.currentPassword
+            request.body?.currentPassword,
+            ...sessionClientArgs(request)
           )
         } catch (error) {
           if (error instanceof ReauthRequiredError) {
@@ -345,6 +392,24 @@ export async function authRoutes(app: FastifyInstance) {
   }
   providerLinkRoute('google')
   providerLinkRoute('discord')
+
+  app.withTypeProvider<ZodTypeProvider>().post(
+    '/app/exchange',
+    {
+      schema: { body: AppExchangeBodySchema },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
+    },
+    async (request, reply) => authController.exchangeAppCode(request, reply)
+  )
+
+  app.withTypeProvider<ZodTypeProvider>().post(
+    '/app/google',
+    {
+      schema: { body: AppGoogleBodySchema },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
+    },
+    async (request, reply) => authController.googleAppLogin(request, reply)
+  )
 
   app
     .withTypeProvider<ZodTypeProvider>()
@@ -374,19 +439,7 @@ export async function authRoutes(app: FastifyInstance) {
           })
         }
 
-        const state = crypto.randomBytes(16).toString('hex')
-        await saveOAuthState(
-          cacheRepository,
-          state,
-          parseAcceptedTerms(
-            (request.query as { acceptedTerms?: unknown }).acceptedTerms
-          )
-        )
-        setOAuthStateCookie(reply, state)
-
-        const authUrl = buildGoogleAuthUrl(state)
-
-        return reply.redirect(authUrl)
+        return await startOAuth(request, reply, buildGoogleAuthUrl)
       } catch (error) {
         console.error('Erro ao iniciar OAuth:', error)
         return sendProblem(reply, 500, {
@@ -423,23 +476,24 @@ export async function authRoutes(app: FastifyInstance) {
         )
         if (denied) return denied
         return reply.redirect(
-          process.env.FRONTEND_URL +
-            '/auth?error=' +
-            (query.error === 'access_denied' ? 'access_denied' : 'oauth_failed')
+          await oauthFailureUrl(
+            stateFromQuery,
+            query.error === 'access_denied' ? 'access_denied' : 'oauth_failed'
+          )
         )
       }
 
       if (!stateFromQuery) {
         console.error('❌ State ausente na query')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=missing_state'
+          await oauthFailureUrl(stateFromQuery, 'missing_state')
         )
       }
 
       if (!matchesOAuthStateCookie(request, reply, stateFromQuery)) {
         console.error('❌ State não pertence a este navegador')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=invalid_state'
+          await oauthFailureUrl(stateFromQuery, 'invalid_state')
         )
       }
 
@@ -447,14 +501,14 @@ export async function authRoutes(app: FastifyInstance) {
       if (!cachedState) {
         console.error('❌ State inválido ou expirado')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=invalid_state'
+          await oauthFailureUrl(stateFromQuery, 'invalid_state')
         )
       }
 
       if (!code) {
         console.error('❌ Code ausente na query')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=missing_code'
+          await oauthFailureUrl(stateFromQuery, 'missing_code')
         )
       }
 
@@ -480,19 +534,7 @@ export async function authRoutes(app: FastifyInstance) {
           })
         }
 
-        const state = crypto.randomBytes(16).toString('hex')
-        await saveOAuthState(
-          cacheRepository,
-          state,
-          parseAcceptedTerms(
-            (request.query as { acceptedTerms?: unknown }).acceptedTerms
-          )
-        )
-        setOAuthStateCookie(reply, state)
-
-        const authUrl = buildDiscordAuthUrl(state)
-
-        return reply.redirect(authUrl)
+        return await startOAuth(request, reply, buildDiscordAuthUrl)
       } catch (error) {
         console.error('Erro ao iniciar OAuth:', error)
         return sendProblem(reply, 500, {
@@ -529,23 +571,24 @@ export async function authRoutes(app: FastifyInstance) {
         )
         if (denied) return denied
         return reply.redirect(
-          process.env.FRONTEND_URL +
-            '/auth?error=' +
-            (query.error === 'access_denied' ? 'access_denied' : 'oauth_failed')
+          await oauthFailureUrl(
+            stateFromQuery,
+            query.error === 'access_denied' ? 'access_denied' : 'oauth_failed'
+          )
         )
       }
 
       if (!stateFromQuery) {
         console.error('❌ State inválido')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=invalid_state'
+          await oauthFailureUrl(stateFromQuery, 'invalid_state')
         )
       }
 
       if (!matchesOAuthStateCookie(request, reply, stateFromQuery)) {
         console.error('❌ State não pertence a este navegador')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=invalid_state'
+          await oauthFailureUrl(stateFromQuery, 'invalid_state')
         )
       }
 
@@ -553,14 +596,14 @@ export async function authRoutes(app: FastifyInstance) {
       if (!cachedState) {
         console.error('❌ State inválido')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=invalid_state'
+          await oauthFailureUrl(stateFromQuery, 'invalid_state')
         )
       }
 
       if (!code) {
         console.error('❌ Code ausente')
         return reply.redirect(
-          process.env.FRONTEND_URL + '/auth?error=missing_code'
+          await oauthFailureUrl(stateFromQuery, 'missing_code')
         )
       }
 

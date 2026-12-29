@@ -80,6 +80,7 @@
     "dotenv": "^16.4.5",
     "fastify": "^5.12.5",
     "fastify-type-provider-zod": "^5.0.1",
+    "google-auth-library": "^11.4.1",
     "ioredis": "^6.0.0",
     "nodemailer": "^10.5.0",
     "psn-api": "^2.18.1",

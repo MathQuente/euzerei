@@ -7,6 +7,8 @@ import { AccountSuspendedError } from '../errors/account-suspended-error'
 import { ClientError } from '../errors/client-error'
 import { TermsRequiredError } from '../errors/terms-required-error'
 import { clearAuthCookies, setAuthCookies } from '../utils/auth-cookies'
+import { appRedirectUrl, sessionClientArgs } from '../utils/app-auth'
+import { verifyGoogleIdToken } from '../utils/google-id-token'
 import { respondUnavailable } from '../utils/respond-unavailable'
 import { ReauthRequiredError } from '../errors/reauth-required-error'
 import { sendProblem } from '../utils/problem'
@@ -49,13 +51,18 @@ export class AuthController {
   private redirectWithOAuthError(
     reply: FastifyReply,
     provider: string,
-    error: unknown
+    error: unknown,
+    state: OAuthState
   ) {
     console.error(`${provider} OAuth Error:`, {
       error: error instanceof Error ? error.message : 'unknown error'
     })
     const code = this.oauthErrorCode(error)
-    return reply.redirect(process.env.FRONTEND_URL + '/auth?error=' + code)
+    return reply.redirect(
+      state.appChallenge
+        ? appRedirectUrl({ error: code })
+        : process.env.FRONTEND_URL + '/auth?error=' + code
+    )
   }
 
   async createUser(request: FastifyRequest, reply: FastifyReply) {
@@ -80,6 +87,46 @@ export class AuthController {
     setAuthCookies(reply, accessToken, refreshToken).send({ user })
   }
 
+  async exchangeAppCode(request: FastifyRequest, reply: FastifyReply) {
+    const { code, codeVerifier } = request.body as z.output<
+      typeof AuthSchema.AppExchangeBodySchema
+    >
+
+    const { accessToken, refreshToken, expiresAt, user } =
+      await this.authService.exchangeAppCode(code, codeVerifier)
+
+    setAuthCookies(reply, accessToken, refreshToken, expiresAt).send({ user })
+  }
+
+  async googleAppLogin(request: FastifyRequest, reply: FastifyReply) {
+    const { idToken, acceptedTerms } = request.body as z.output<
+      typeof AuthSchema.AppGoogleBodySchema
+    >
+    const profile = await verifyGoogleIdToken(idToken)
+
+    try {
+      const { accessToken, refreshToken, expiresAt, user } =
+        await this.authService.loginWithGoogleForApp(profile, acceptedTerms)
+
+      return setAuthCookies(reply, accessToken, refreshToken, expiresAt).send({
+        user
+      })
+    } catch (error) {
+      const code = this.oauthErrorCode(error)
+      if (
+        code !== 'terms_required' &&
+        code !== 'account_suspended' &&
+        code !== 'email_not_verified'
+      ) {
+        throw error
+      }
+      return sendProblem(reply, 403, {
+        message: (error as Error).message,
+        code
+      })
+    }
+  }
+
   async loginHandler(request: FastifyRequest, reply: FastifyReply) {
     const { email, password } = request.body as z.output<
       typeof AuthSchema.LoginBodySchema
@@ -92,11 +139,16 @@ export class AuthController {
       () => this.authService.validateUser(email, password, request.ip)
     )
 
-    const { accessToken, refreshToken } = await this.authService.generateTokens(
-      user.id
-    )
+    const client = sessionClientArgs(request)
+    const { accessToken, refreshToken, expiresAt } =
+      await this.authService.generateTokens(user.id, ...client)
 
-    setAuthCookies(reply, accessToken, refreshToken).send({ user })
+    setAuthCookies(
+      reply,
+      accessToken,
+      refreshToken,
+      client.length ? expiresAt : undefined
+    ).send({ user })
   }
 
   async forgotPassword(request: FastifyRequest, reply: FastifyReply) {
@@ -156,7 +208,11 @@ export class AuthController {
 
     let result: Awaited<ReturnType<AuthService['changePassword']>>
     try {
-      result = await this.authService.changePassword(request.user.userId, body)
+      result = await this.authService.changePassword(
+        request.user.userId,
+        body,
+        ...sessionClientArgs(request)
+      )
     } catch (error) {
       if (error instanceof ReauthRequiredError) {
         return this.replyReauthRequired(reply, error)
@@ -379,6 +435,16 @@ export class AuthController {
         )
       }
 
+      if (state.appChallenge) {
+        const appCode = await this.authService.authorizeForApp(
+          'google',
+          profile,
+          state.acceptedTerms,
+          state.appChallenge
+        )
+        return reply.redirect(appRedirectUrl({ code: appCode }))
+      }
+
       const { accessToken, refreshToken } =
         await this.authService.loginWithGoogle(profile, state.acceptedTerms)
 
@@ -389,7 +455,7 @@ export class AuthController {
       if (state.linkUserId) {
         return this.redirectLinkFailure(reply, error, 'google')
       }
-      this.redirectWithOAuthError(reply, 'Google', error)
+      this.redirectWithOAuthError(reply, 'Google', error, state)
     }
   }
 
@@ -477,6 +543,16 @@ export class AuthController {
         )
       }
 
+      if (state.appChallenge) {
+        const appCode = await this.authService.authorizeForApp(
+          'discord',
+          profile,
+          state.acceptedTerms,
+          state.appChallenge
+        )
+        return reply.redirect(appRedirectUrl({ code: appCode }))
+      }
+
       const { accessToken, refreshToken } =
         await this.authService.loginWithDiscord(profile, state.acceptedTerms)
 
@@ -487,7 +563,7 @@ export class AuthController {
       if (state.linkUserId) {
         return this.redirectLinkFailure(reply, error, 'discord')
       }
-      this.redirectWithOAuthError(reply, 'Discord', error)
+      this.redirectWithOAuthError(reply, 'Discord', error, state)
     }
   }
 }

@@ -420,3 +420,133 @@ describe('AuthController.loginHandler: login_attempts', () => {
     )
   })
 })
+
+describe('AuthController: callbacks do app', () => {
+  beforeEach(() => {
+    vi.stubEnv('FRONTEND_URL', 'http://localhost:5173')
+    vi.stubEnv('GOOGLE_OAUTH_CALLBACK_URL', 'http://x/cb')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ access_token: 't', sub: 'g-1', id: 'd-1' })
+      })
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  const state = { acceptedTerms: true, appChallenge: 'challenge' }
+  const request = {
+    query: { code: 'c' },
+    server: {
+      googleOAuth2: {
+        getNewAccessTokenUsingRefreshToken: vi
+          .fn()
+          .mockResolvedValue({ access_token: 't' })
+      },
+      discordOAuth2: {
+        getAccessTokenFromAuthorizationCodeFlow: vi
+          .fn()
+          .mockResolvedValue({ token: { access_token: 't' } })
+      }
+    }
+  } as unknown as FastifyRequest
+
+  function redirectReply() {
+    const reply = fakeReply() as ReturnType<typeof fakeReply> & {
+      redirect: ReturnType<typeof vi.fn>
+    }
+    reply.redirect = vi.fn(() => reply) as never
+    return reply
+  }
+
+  it.each(['google', 'discord'] as const)(
+    '%s: volta para o app com um código e sem cookie de sessão',
+    async provider => {
+      const authorizeForApp = vi.fn().mockResolvedValue('codigo')
+      const controller = new AuthController({
+        authorizeForApp
+      } as unknown as AuthService)
+      const reply = redirectReply()
+
+      await controller[`${provider}Callback`](request, reply, state)
+
+      expect(authorizeForApp).toHaveBeenCalledWith(
+        provider,
+        expect.anything(),
+        true,
+        'challenge'
+      )
+      expect(reply.redirect).toHaveBeenCalledWith(
+        'com.euzerei.app://auth?code=codigo'
+      )
+      expect(reply.setCookie).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['google', 'discord'] as const)(
+    '%s: erro do login volta para o app',
+    async provider => {
+      const controller = new AuthController({
+        authorizeForApp: vi.fn().mockRejectedValue(new AccountSuspendedError())
+      } as unknown as AuthService)
+      const reply = redirectReply()
+
+      await controller[`${provider}Callback`](request, reply, state)
+
+      expect(reply.redirect).toHaveBeenCalledWith(
+        'com.euzerei.app://auth?error=account_suspended'
+      )
+    }
+  )
+})
+
+describe('AuthController.loginHandler: duração da sessão', () => {
+  const expiresAt = new Date('2027-03-01T00:00:00Z')
+
+  async function login(headers: Record<string, string>) {
+    const generateTokens = vi
+      .fn()
+      .mockResolvedValue({ accessToken: 'a', refreshToken: 'r', expiresAt })
+    const controller = new AuthController(
+      {
+        validateUser: vi.fn().mockResolvedValue({ user: { id: 'user-1' } }),
+        generateTokens
+      } as unknown as AuthService,
+      { track: ((_s, _e, _i, run) => run()) as LoginAttemptRecorder['track'] }
+    )
+    const reply = fakeReply()
+    await controller.loginHandler(
+      {
+        body: { email: 'a@a.com', password: 'x' },
+        ip: '1.1.1.1',
+        headers
+      } as unknown as FastifyRequest,
+      reply
+    )
+    const refreshCookie = reply.setCookie.mock.calls.find(
+      call => call[0] === 'refreshToken'
+    ) as unknown as [string, string, { expires?: Date; maxAge?: number }]
+    return { generateTokens, options: refreshCookie[2] }
+  }
+
+  it('o app recebe sessão longa e o cookie com o mesmo prazo', async () => {
+    const { generateTokens, options } = await login({ 'x-client': 'app' })
+
+    expect(generateTokens).toHaveBeenCalledWith('user-1', 'app')
+    expect(options.expires).toBe(expiresAt)
+  })
+
+  it('o site continua como antes', async () => {
+    const { generateTokens, options } = await login({})
+
+    expect(generateTokens).toHaveBeenCalledWith('user-1')
+    expect(options.maxAge).toBe(60 * 60 * 24 * 7)
+    expect(options.expires).toBeUndefined()
+  })
+})

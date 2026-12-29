@@ -340,6 +340,62 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
+    "/auth/app/exchange": {
+      "post": {
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "codeVerifier": {
+                    "type": "string",
+                    "minLength": 43,
+                    "maxLength": 128
+                  }
+                },
+                "required": ["code", "codeVerifier"]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
+    "/auth/app/google": {
+      "post": {
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "acceptedTerms": { "default": false, "type": "boolean" }
+                },
+                "required": ["idToken"]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": { "200": { "description": "Default Response" } }
+      }
+    },
     "/auth/refresh": {
       "post": {
         "tags": ["auth"],
@@ -362,6 +418,13 @@
             "schema": {},
             "in": "query",
             "name": "acceptedTerms",
+            "required": false
+          },
+          { "schema": {}, "in": "query", "name": "client", "required": false },
+          {
+            "schema": {},
+            "in": "query",
+            "name": "code_challenge",
             "required": false
           }
         ],
@@ -389,6 +452,13 @@
             "schema": {},
             "in": "query",
             "name": "acceptedTerms",
+            "required": false
+          },
+          { "schema": {}, "in": "query", "name": "client", "required": false },
+          {
+            "schema": {},
+            "in": "query",
+            "name": "code_challenge",
             "required": false
           }
         ],
