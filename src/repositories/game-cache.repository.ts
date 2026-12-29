@@ -882,29 +882,41 @@ export class GameCacheRepository {
     const referenced = new Set<number>()
     for (let i = 0; i < ids.length; i += 5000) {
       const chunk = ids.slice(i, i + 5000)
-      const [libraries, ratings, reviews, favorites] = await Promise.all([
-        prisma.userGame.findMany({
-          where: { igdbId: { in: chunk } },
-          distinct: ['igdbId'],
-          select: { igdbId: true }
-        }),
-        prisma.rating.findMany({
-          where: { igdbId: { in: chunk } },
-          distinct: ['igdbId'],
-          select: { igdbId: true }
-        }),
-        prisma.review.findMany({
-          where: { igdbId: { in: chunk } },
-          distinct: ['igdbId'],
-          select: { igdbId: true }
-        }),
-        prisma.userFavoriteGame.findMany({
-          where: { igdbId: { in: chunk } },
-          distinct: ['igdbId'],
-          select: { igdbId: true }
-        })
-      ])
-      for (const row of [...libraries, ...ratings, ...reviews, ...favorites]) {
+      const [libraries, ratings, reviews, favorites, listed] =
+        await Promise.all([
+          prisma.userGame.findMany({
+            where: { igdbId: { in: chunk } },
+            distinct: ['igdbId'],
+            select: { igdbId: true }
+          }),
+          prisma.rating.findMany({
+            where: { igdbId: { in: chunk } },
+            distinct: ['igdbId'],
+            select: { igdbId: true }
+          }),
+          prisma.review.findMany({
+            where: { igdbId: { in: chunk } },
+            distinct: ['igdbId'],
+            select: { igdbId: true }
+          }),
+          prisma.userFavoriteGame.findMany({
+            where: { igdbId: { in: chunk } },
+            distinct: ['igdbId'],
+            select: { igdbId: true }
+          }),
+          prisma.gameListItem.findMany({
+            where: { igdbId: { in: chunk } },
+            distinct: ['igdbId'],
+            select: { igdbId: true }
+          })
+        ])
+      for (const row of [
+        ...libraries,
+        ...ratings,
+        ...reviews,
+        ...favorites,
+        ...listed
+      ]) {
         referenced.add(row.igdbId)
       }
     }
@@ -929,6 +941,7 @@ export class GameCacheRepository {
             AND NOT EXISTS (SELECT 1 FROM ratings x WHERE x.igdb_id = gc.igdb_id)
             AND NOT EXISTS (SELECT 1 FROM reviews x WHERE x.igdb_id = gc.igdb_id)
             AND NOT EXISTS (SELECT 1 FROM user_favorite_games x WHERE x.igdb_id = gc.igdb_id)
+            AND NOT EXISTS (SELECT 1 FROM game_list_items x WHERE x.igdb_id = gc.igdb_id)
         `)
       }
     }

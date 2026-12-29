@@ -17,6 +17,7 @@ import { steamRoutes } from './routes/steam'
 import { psnRoutes } from './routes/psn'
 import { xboxRoutes } from './routes/xbox'
 import { followRoutes } from './routes/follow'
+import { listRoutes } from './routes/lists'
 import { notificationRoutes } from './routes/notifications'
 import { wrappedRoutes } from './routes/wrapped'
 import { panelAuthRoutes } from './routes/panel-auth'
@@ -104,6 +105,7 @@ function initRoutes(app: FastifyInstance, healthRepository: HealthRepository) {
   app.register(xboxRoutes, { prefix: '/users/xbox' })
   app.register(userGameStatusRoutes, { prefix: '/status' })
   app.register(followRoutes, { prefix: '/follows' })
+  app.register(listRoutes)
   app.register(notificationRoutes, { prefix: '/notifications' })
   app.register(wrappedRoutes, { prefix: '/users/me/retrospectiva' })
   app.register(panelAuthRoutes, { prefix: '/panel/auth' })

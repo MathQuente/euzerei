@@ -546,6 +546,7 @@ describe('GameCacheRepository popularity writes', () => {
     rating?: number[]
     review?: number[]
     favorite?: number[]
+    listed?: number[]
   }) {
     const rows = (ids: number[] = []) =>
       ids.map(igdbId => ({ igdbId })) as never
@@ -555,13 +556,17 @@ describe('GameCacheRepository popularity writes', () => {
     vi.spyOn(prisma.userFavoriteGame, 'findMany').mockResolvedValue(
       rows(refs.favorite)
     )
+    vi.spyOn(prisma.gameListItem, 'findMany').mockResolvedValue(
+      rows(refs.listed)
+    )
   }
 
   it.each([
     ['a library', { userGame: [2] }],
     ['a rating', { rating: [2] }],
     ['a review', { review: [2] }],
-    ['a favorite', { favorite: [2] }]
+    ['a favorite', { favorite: [2] }],
+    ['a game list', { listed: [2] }]
   ])(
     'deleteUnreferencedCacheRows reports a row used by %s as skipped and deletes with a single guarded statement',
     async (_label, refs) => {

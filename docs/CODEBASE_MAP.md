@@ -177,7 +177,10 @@ The `url` is no longer allowed in the `datasource` block of the schema. The Pris
 25. `20261120120200_add_app_settings`: `app_settings`. The three were generated with `prisma migrate diff --from-config-datasource --to-schema` and split by hand, never with `migrate dev`: the partial index `user_favorite_games_one_main` is invisible to Prisma, so a shadow-database diff proposes dropping it.
 ## Full Route Map
 
-77 routes. "auth" means `preValidation: [app.authenticate]`; "optional" means `app.tryAuthenticate`. Every route is also under the global limit of 300 requests per minute per IP (Redis store); the "limit" column shows per-route overrides.
+85 routes. "auth" means `preValidation: [app.authenticate]`; "optional" means `app.tryAuthenticate`. Every route is also under the global limit of 300 requests per minute per IP (Redis store); the "limit" column shows per-route overrides.
+
+### Listas de jogos (routes/lists.ts → ListController → ListService → ListRepository), 8 rotas
+Registradas sem prefixo. `GET /lists/:listId` usa `app.tryAuthenticate`: lista privada ou oculta (`hidden_at`) só abre para o dono (404 para os demais); com sessão, devolve `playedIds` (status Jogado). `PUT /lists/:listId` salva metadados e itens num pedido só, com `version` (409 se mudou). `POST`/`DELETE /lists/:listId/items` também sobem a `version`. `GET /lists/mine` traz todas as do dono (com `containsGame` se vier `igdbId`); `GET /users/:userId/lists` só as públicas com jogos. Limites em `utils/game-list.ts`: 100 listas, 200 jogos. A limpeza do catálogo (`findReferencedIgdbIds`) conta os itens de lista.
 
 ### `/auth` (routes/auth.ts → AuthController → AuthService), 13 routes
 | Method | Path | Auth | Limit | Notes |

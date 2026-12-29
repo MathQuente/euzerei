@@ -72,6 +72,7 @@ model User {
   notifications         Notification[]     @relation("NotificationOwner")
   causedNotifications   Notification[]     @relation("NotificationActor")
   wrappedSnapshots      WrappedSnapshot[]
+  gameLists             GameList[]
 
   following Follow[] @relation("FollowFollower")
   followers Follow[] @relation("FollowFollowing")
@@ -360,6 +361,44 @@ model UserGameStats {
 
   @@unique([userGameId])
   @@map("user_game_stats")
+}
+
+model GameList {
+  id          String         @id @default(uuid())
+  userId      String         @map("user_id")
+  title       String
+  description String?
+  ranked      Boolean        @default(false)
+  visibility  ListVisibility @default(PUBLIC)
+  hiddenAt    DateTime?      @map("hidden_at")
+  version     Int            @default(1)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at")
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       GameListItem[]
+
+  @@index([userId, updatedAt])
+  @@map("game_lists")
+}
+
+model GameListItem {
+  id        String   @id @default(uuid())
+  listId    String   @map("list_id")
+  igdbId    Int      @map("igdb_id")
+  position  Int
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  list      GameList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, igdbId])
+  @@unique([listId, position])
+  @@index([igdbId])
+  @@map("game_list_items")
+}
+
+enum ListVisibility {
+  PUBLIC
+  PRIVATE
 }
 
 model UserFavoriteGame {

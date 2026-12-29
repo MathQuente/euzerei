@@ -59,6 +59,7 @@ Table users {
   notifications notifications [not null]
   causedNotifications notifications [not null]
   wrappedSnapshots wrapped_snapshots [not null]
+  gameLists game_lists [not null]
   following follows [not null]
   followers follows [not null]
 }
@@ -236,6 +237,36 @@ Table user_game_stats {
   completions Int [not null, default: 0]
   hoursPlayed Decimal
   userGame user_games [not null]
+}
+
+Table game_lists {
+  id String [pk]
+  userId String [not null]
+  title String [not null]
+  description String
+  ranked Boolean [not null, default: false]
+  visibility ListVisibility [not null, default: 'PUBLIC']
+  hiddenAt DateTime
+  version Int [not null, default: 1]
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  user users [not null]
+  items game_list_items [not null]
+}
+
+Table game_list_items {
+  id String [pk]
+  listId String [not null]
+  igdbId Int [not null]
+  position Int [not null]
+  note String
+  createdAt DateTime [default: `now()`, not null]
+  list game_lists [not null]
+
+  indexes {
+    (listId, igdbId) [unique]
+    (listId, position) [unique]
+  }
 }
 
 Table user_favorite_games {
@@ -432,6 +463,11 @@ Enum ReviewReportResolution {
   REMOVED
 }
 
+Enum ListVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 Enum UserRole {
   USER
   ADMIN
@@ -524,6 +560,10 @@ Ref: review_reports.reporterId > users.id [delete: Set Null]
 Ref: review_reports.resolvedById > users.id [delete: Set Null]
 
 Ref: user_game_stats.userGameId - user_games.id [delete: Cascade]
+
+Ref: game_lists.userId > users.id [delete: Cascade]
+
+Ref: game_list_items.listId > game_lists.id [delete: Cascade]
 
 Ref: user_favorite_games.userId > users.id [delete: Cascade]
 
