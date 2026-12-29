@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import {
   AdminReviewDeleteQuerySchema,
@@ -24,7 +25,7 @@ export class AdminReviewsController {
   }
 
   async list(request: FastifyRequest, reply: FastifyReply) {
-    const query = AdminReviewsListQuerySchema.parse(request.query)
+    const query = request.query as z.output<typeof AdminReviewsListQuerySchema>
     return reply.send(await this.service.list(query))
   }
 
@@ -33,28 +34,30 @@ export class AdminReviewsController {
   }
 
   async detail(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminReviewParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminReviewParamsSchema>
     return reply.send(await this.service.detail(id))
   }
 
   async hide(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminReviewParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminReviewParamsSchema>
     return reply.send(await this.actions.hide(id, this.actor(request)))
   }
 
   async restore(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminReviewParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminReviewParamsSchema>
     return reply.send(await this.actions.restore(id, this.actor(request)))
   }
 
   async dismiss(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminReviewParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminReviewParamsSchema>
     return reply.send(await this.actions.dismiss(id, this.actor(request)))
   }
 
   async remove(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminReviewParamsSchema.parse(request.params)
-    const { handle } = AdminReviewDeleteQuerySchema.parse(request.query)
+    const { id } = request.params as z.output<typeof AdminReviewParamsSchema>
+    const { handle } = request.query as z.output<
+      typeof AdminReviewDeleteQuerySchema
+    >
     return reply.send(
       await this.actions.removeReview(id, handle, this.actor(request))
     )

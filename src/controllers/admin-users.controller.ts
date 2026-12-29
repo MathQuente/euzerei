@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import {
   AdminUserDeleteQuerySchema,
@@ -16,7 +17,7 @@ export class AdminUsersController {
   ) {}
 
   async list(request: FastifyRequest, reply: FastifyReply) {
-    const query = AdminUsersListQuerySchema.parse(request.query)
+    const query = request.query as z.output<typeof AdminUsersListQuerySchema>
 
     return reply.send(await this.adminUsersService.list(query))
   }
@@ -26,26 +27,28 @@ export class AdminUsersController {
   }
 
   async detail(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
 
     return reply.send(await this.adminUsersService.detail(id))
   }
 
   async suspend(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
 
     return reply.send(await this.actions.suspend(id, this.actor(request)))
   }
 
   async reactivate(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
 
     return reply.send(await this.actions.reactivate(id, this.actor(request)))
   }
 
   async deleteAccount(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
-    const { handle } = AdminUserDeleteQuerySchema.parse(request.query)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
+    const { handle } = request.query as z.output<
+      typeof AdminUserDeleteQuerySchema
+    >
 
     return reply.send(
       await this.actions.deleteAccount(id, handle, this.actor(request))
@@ -53,7 +56,7 @@ export class AdminUsersController {
   }
 
   async resendVerification(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
 
     return reply.send(
       await this.emails.resendVerification(id, this.actor(request))
@@ -61,7 +64,7 @@ export class AdminUsersController {
   }
 
   async resetPassword(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = AdminUserParamsSchema.parse(request.params)
+    const { id } = request.params as z.output<typeof AdminUserParamsSchema>
 
     return reply.send(await this.emails.resetPassword(id, this.actor(request)))
   }

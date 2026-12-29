@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { UserService } from '../services/users.service'
 import * as UserSchema from '../schemas/user.schema'
@@ -17,9 +18,13 @@ export class UserController {
   ) {}
 
   async addGameToUserLibrary(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { statusId } = UserSchema.UserGameBodySchema.parse(request.body)
+    const { statusId } = request.body as z.output<
+      typeof UserSchema.UserGameBodySchema
+    >
 
     const { igdbId: addedId } = await this.userService.addGameToUserLibrary(
       igdbId,
@@ -47,7 +52,7 @@ export class UserController {
 
   async getAllUserGames(request: FastifyRequest, reply: FastifyReply) {
     const { pageIndex, query, filter, platforms, sortBy, sortOrder } =
-      UserSchema.QueryStringSchema.parse(request.query)
+      request.query as z.output<typeof UserSchema.QueryStringSchema>
     const userId = request.user.userId
 
     const { totalPerStatus, games, total, libraryIgdbIds } =
@@ -77,17 +82,21 @@ export class UserController {
   }
 
   async getUser(request: FastifyRequest, reply: FastifyReply) {
-    const { userId: ref } = UserSchema.UserParamsSchema.parse(request.params)
+    const { userId: ref } = request.params as z.output<
+      typeof UserSchema.UserParamsSchema
+    >
     const userId = await this.userService.resolveUserRef(ref)
     const { user } = await this.userService.findById(userId)
     return reply.status(200).send({ user })
   }
 
   async getPublicUserGames(request: FastifyRequest, reply: FastifyReply) {
-    const { userId: ref } = UserSchema.UserParamsSchema.parse(request.params)
+    const { userId: ref } = request.params as z.output<
+      typeof UserSchema.UserParamsSchema
+    >
     const userId = await this.userService.resolveUserRef(ref)
     const { pageIndex, query, filter, platforms, sortBy, sortOrder } =
-      UserSchema.QueryStringSchema.parse(request.query)
+      request.query as z.output<typeof UserSchema.QueryStringSchema>
 
     const { totalPerStatus, games, total } =
       await this.userService.findPublicUserGames(userId, {
@@ -103,9 +112,9 @@ export class UserController {
   }
 
   async checkHandle(request: FastifyRequest, reply: FastifyReply) {
-    const { handle } = UserSchema.HandleAvailableQuerySchema.parse(
-      request.query
-    )
+    const { handle } = request.query as z.output<
+      typeof UserSchema.HandleAvailableQuerySchema
+    >
     const result = await this.userService.checkHandle(
       handle,
       request.user.userId
@@ -114,9 +123,9 @@ export class UserController {
   }
 
   async getRoulette(request: FastifyRequest, reply: FastifyReply) {
-    const { count, exclude } = UserSchema.RouletteQueryStringSchema.parse(
-      request.query
-    )
+    const { count, exclude } = request.query as z.output<
+      typeof UserSchema.RouletteQueryStringSchema
+    >
 
     const result = await this.userService.findRouletteGames(
       request.user.userId,
@@ -127,7 +136,9 @@ export class UserController {
   }
 
   async getFavorites(request: FastifyRequest, reply: FastifyReply) {
-    const { userId: ref } = UserSchema.UserParamsSchema.parse(request.params)
+    const { userId: ref } = request.params as z.output<
+      typeof UserSchema.UserParamsSchema
+    >
     const userId = await this.userService.resolveUserRef(ref)
 
     const { games } = await this.userService.getFavorites(userId)
@@ -136,9 +147,9 @@ export class UserController {
   }
 
   async setFavorites(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbIds, mainIgdbId } = UserSchema.SetFavoritesBodySchema.parse(
-      request.body
-    )
+    const { igdbIds, mainIgdbId } = request.body as z.output<
+      typeof UserSchema.SetFavoritesBodySchema
+    >
 
     const { games } = await this.userService.setFavorites(
       request.user.userId,
@@ -150,7 +161,9 @@ export class UserController {
   }
 
   async getUserFollowers(request: FastifyRequest, reply: FastifyReply) {
-    const { userId: ref } = UserSchema.UserParamsSchema.parse(request.params)
+    const { userId: ref } = request.params as z.output<
+      typeof UserSchema.UserParamsSchema
+    >
     const userId = await this.userService.resolveUserRef(ref)
 
     const { followers } = await this.userService.findUserFollowers(userId)
@@ -159,7 +172,9 @@ export class UserController {
   }
 
   async getUserFollowing(request: FastifyRequest, reply: FastifyReply) {
-    const { userId: ref } = UserSchema.UserParamsSchema.parse(request.params)
+    const { userId: ref } = request.params as z.output<
+      typeof UserSchema.UserParamsSchema
+    >
     const userId = await this.userService.resolveUserRef(ref)
 
     const { following } = await this.userService.findUserFollowing(userId)
@@ -168,15 +183,17 @@ export class UserController {
   }
 
   async getUsers(request: FastifyRequest, reply: FastifyReply) {
-    const { pageIndex, query } = UserSchema.QueryStringSchema.parse(
-      request.query
-    )
+    const { pageIndex, query } = request.query as z.output<
+      typeof UserSchema.QueryStringSchema
+    >
     const { users } = await this.userService.findManyUsers(pageIndex, query)
     return reply.status(200).send({ users })
   }
 
   async getUserGameStatus(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
 
     const result = await this.userService.findUserGameStatus(igdbId, userId)
@@ -185,10 +202,13 @@ export class UserController {
   }
 
   async setHundredPercent(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { hundredPercent } =
-      UserSchema.UserGameHundredPercentBodySchema.parse(request.body)
+    const { hundredPercent } = request.body as z.output<
+      typeof UserSchema.UserGameHundredPercentBodySchema
+    >
 
     const result = await this.userService.setHundredPercent(
       igdbId,
@@ -200,9 +220,13 @@ export class UserController {
   }
 
   async setEndless(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { endless } = UserSchema.UserGameEndlessBodySchema.parse(request.body)
+    const { endless } = request.body as z.output<
+      typeof UserSchema.UserGameEndlessBodySchema
+    >
 
     const result = await this.userService.setEndless(igdbId, userId, endless)
 
@@ -210,7 +234,9 @@ export class UserController {
   }
 
   async removeGame(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
     const { igdbId: removedId } = await this.userService.removeGame(
       igdbId,
@@ -220,9 +246,13 @@ export class UserController {
   }
 
   async updateGame(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { statusId } = UserSchema.UserGameBodySchema.parse(request.body)
+    const { statusId } = request.body as z.output<
+      typeof UserSchema.UserGameBodySchema
+    >
 
     const {
       igdbId: updatedId,
@@ -236,8 +266,9 @@ export class UserController {
   }
 
   async updateUser(request: FastifyRequest, reply: FastifyReply) {
-    const { profilePicture, userBanner, userName } =
-      UserSchema.UpdateUserBodySchema.parse(request.body)
+    const { profilePicture, userBanner, userName } = request.body as z.output<
+      typeof UserSchema.UpdateUserBodySchema
+    >
     const userId = request.user.userId
 
     const { user } = await this.userService.update(userId, {
@@ -250,7 +281,9 @@ export class UserController {
   }
 
   async getUserGameStats(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
 
     const { playedCount } = await this.userService.findUserGameStats(
@@ -265,10 +298,13 @@ export class UserController {
     request: FastifyRequest,
     reply: FastifyReply
   ) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { incrementValue } =
-      UserSchema.UserGamePlayedCountUpdateBodySchema.parse(request.body)
+    const { incrementValue } = request.body as z.output<
+      typeof UserSchema.UserGamePlayedCountUpdateBodySchema
+    >
 
     const header = request.headers['idempotency-key']
     const idempotencyKey =
@@ -315,7 +351,9 @@ export class UserController {
   }
 
   async getUserGameHours(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
 
     const { hoursPlayed } = await this.userService.findUserGameHours(
@@ -327,11 +365,13 @@ export class UserController {
   }
 
   async updateUserGameHours(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { hoursPlayed } = UserSchema.UserGameHoursUpdateBodySchema.parse(
-      request.body
-    )
+    const { hoursPlayed } = request.body as z.output<
+      typeof UserSchema.UserGameHoursUpdateBodySchema
+    >
 
     const { hoursPlayed: updated } = await this.userService.updateUserGameHours(
       userId,
@@ -343,7 +383,9 @@ export class UserController {
   }
 
   async getUserGameCompletedAt(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
 
     const { completedAt } = await this.userService.findUserGameCompletedAt(
@@ -358,10 +400,13 @@ export class UserController {
     request: FastifyRequest,
     reply: FastifyReply
   ) {
-    const { igdbId } = UserSchema.UserGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof UserSchema.UserGameParamsSchema
+    >
     const userId = request.user.userId
-    const { completedAt } =
-      UserSchema.UserGameCompletedAtUpdateBodySchema.parse(request.body)
+    const { completedAt } = request.body as z.output<
+      typeof UserSchema.UserGameCompletedAtUpdateBodySchema
+    >
 
     const { completedAt: updated } =
       await this.userService.updateUserGameCompletedAt(

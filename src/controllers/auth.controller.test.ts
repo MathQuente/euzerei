@@ -150,21 +150,6 @@ describe('AuthController e-mail change', () => {
     ).rejects.toBe(error)
   })
 
-  it('rejects an invalid address before reaching the service', async () => {
-    const requestEmailChange = vi.fn()
-    const controller = new AuthController({
-      requestEmailChange
-    } as unknown as AuthService)
-
-    await expect(
-      controller.requestEmailChange(
-        request({ newEmail: 'nao-e-email' }),
-        fakeReply()
-      )
-    ).rejects.toThrow()
-    expect(requestEmailChange).not.toHaveBeenCalled()
-  })
-
   it('cancel answers 204 and confirm returns the new address without touching the cookies', async () => {
     const controller = new AuthController({
       cancelEmailChange: vi.fn().mockResolvedValue(undefined),

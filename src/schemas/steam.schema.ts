@@ -29,3 +29,7 @@ export const ImportStatusResponseSchema = importStatusResponseSchema(
       .optional()
   })
 )
+
+export const SteamCallbackQuerySchema = z.looseObject({
+  state: z.unknown().optional()
+})

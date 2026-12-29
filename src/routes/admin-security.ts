@@ -3,6 +3,10 @@ import { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { AdminSecurityController } from '../controllers/admin-security.controller'
 import { AdminSecurityRepository } from '../repositories/admin-security.repository'
 import { AdminSecurityService } from '../services/admin-security.service'
+import {
+  BlockParamsSchema,
+  SessionParamsSchema
+} from '../schemas/admin-security.schema'
 
 export async function adminSecurityRoutes(app: FastifyInstance) {
   const controller = new AdminSecurityController(
@@ -22,11 +26,15 @@ export async function adminSecurityRoutes(app: FastifyInstance) {
   typed.get('/sessions', async (request, reply) =>
     controller.sessions(request, reply)
   )
-  typed.delete('/blocks/:id', async (request, reply) =>
-    controller.releaseBlock(request, reply)
+  typed.delete(
+    '/blocks/:id',
+    { schema: { params: BlockParamsSchema } },
+    async (request, reply) => controller.releaseBlock(request, reply)
   )
-  typed.delete('/sessions/:id', async (request, reply) =>
-    controller.endSession(request, reply)
+  typed.delete(
+    '/sessions/:id',
+    { schema: { params: SessionParamsSchema } },
+    async (request, reply) => controller.endSession(request, reply)
   )
   typed.get('/protections', async (request, reply) =>
     controller.protections(request, reply)

@@ -28,7 +28,7 @@ export async function psnRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/verification',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
       schema: {
         body: PsnSchema.ConnectPsnBodySchema,
@@ -47,7 +47,7 @@ export async function psnRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().patch(
     '/',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       schema: {
         response: {
@@ -65,7 +65,7 @@ export async function psnRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:accountId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: PsnSchema.DisconnectParamsSchema,
         response: {
@@ -81,7 +81,7 @@ export async function psnRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           202: PsnSchema.StartImportResponseSchema,
@@ -98,7 +98,7 @@ export async function psnRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/import',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: PsnSchema.ImportStatusResponseSchema,

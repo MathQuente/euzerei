@@ -11,7 +11,7 @@ export async function notificationRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: NotificationSchema.NotificationListQuerySchema,
         response: {
@@ -26,7 +26,7 @@ export async function notificationRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/unread-count',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         response: {
           200: NotificationSchema.UnreadCountResponseSchema,
@@ -40,7 +40,7 @@ export async function notificationRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/read',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         body: NotificationSchema.MarkReadBodySchema,
         response: {

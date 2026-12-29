@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { NotificationService } from '../services/notification.service'
 import * as NotificationSchema from '../schemas/notification.schema'
@@ -6,9 +7,9 @@ export class NotificationController {
   constructor(private notificationService: NotificationService) {}
 
   async list(request: FastifyRequest, reply: FastifyReply) {
-    const { cursor } = NotificationSchema.NotificationListQuerySchema.parse(
-      request.query
-    )
+    const { cursor } = request.query as z.output<
+      typeof NotificationSchema.NotificationListQuerySchema
+    >
     const page = await this.notificationService.list(
       request.user.userId,
       cursor
@@ -26,7 +27,9 @@ export class NotificationController {
   }
 
   async markRead(request: FastifyRequest, reply: FastifyReply) {
-    const body = NotificationSchema.MarkReadBodySchema.parse(request.body)
+    const body = request.body as z.output<
+      typeof NotificationSchema.MarkReadBodySchema
+    >
 
     await this.notificationService.markRead(request.user.userId, body)
 

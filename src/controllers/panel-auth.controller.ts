@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import * as AuthSchema from '../schemas/auth.schema'
 import { PanelAuthService } from '../services/panel-auth.service'
@@ -8,7 +9,9 @@ export class PanelAuthController {
   constructor(private panelAuthService: PanelAuthService) {}
 
   async login(request: FastifyRequest, reply: FastifyReply) {
-    const { email, password } = AuthSchema.LoginBodySchema.parse(request.body)
+    const { email, password } = request.body as z.output<
+      typeof AuthSchema.LoginBodySchema
+    >
 
     const result = await this.panelAuthService.login(
       email,
@@ -32,7 +35,9 @@ export class PanelAuthController {
     const token = readBearerToken(request.headers.authorization)
     if (!token) return respondUnauthorized(reply)
 
-    const body = AuthSchema.PanelPasswordBodySchema.parse(request.body)
+    const body = request.body as z.output<
+      typeof AuthSchema.PanelPasswordBodySchema
+    >
     const result = await this.panelAuthService.changePassword(
       token,
       request.user.userId,

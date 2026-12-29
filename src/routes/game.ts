@@ -26,7 +26,7 @@ export async function gameRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/featured',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       config: { rateLimit: IGDB_ROUTE_RATE_LIMIT },
       schema: {
         response: {
@@ -41,7 +41,7 @@ export async function gameRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/comingSoon',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       config: { rateLimit: IGDB_ROUTE_RATE_LIMIT },
       schema: {
         querystring: GameSchema.ComingSoonQueryStringSchema,
@@ -57,7 +57,7 @@ export async function gameRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/similarGames/:igdbId',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       config: { rateLimit: IGDB_ROUTE_RATE_LIMIT },
       schema: {
         params: GameSchema.GameParamsSchema,
@@ -74,7 +74,7 @@ export async function gameRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       config: { rateLimit: IGDB_ROUTE_RATE_LIMIT },
       schema: {
         querystring: GameSchema.GameQueryStringSchema,
@@ -104,7 +104,7 @@ export async function gameRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/:igdbId',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       schema: {
         params: GameSchema.GameParamsSchema,
         response: {
