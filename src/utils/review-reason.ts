@@ -27,8 +27,11 @@ export function reasonReportsWhere(
   reviewId: string,
   hiddenAt: Date | null
 ): Prisma.ReviewReportWhereInput {
+  return { reviewId, ...currentReports(hiddenAt) }
+}
+
+export function currentReports(hiddenAt: Date | null) {
   return {
-    reviewId,
     OR: [
       { resolution: null },
       ...(hiddenAt
@@ -36,4 +39,8 @@ export function reasonReportsWhere(
         : [])
     ]
   }
+}
+
+export function reportsText(count: number): string {
+  return `${count} ${count === 1 ? 'denúncia' : 'denúncias'}`
 }

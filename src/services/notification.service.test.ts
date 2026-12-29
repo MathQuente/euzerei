@@ -349,4 +349,52 @@ describe('NotificationService', () => {
       NOW
     )
   })
+
+  describe('lists', () => {
+    const list = { id: 'list-1', userId: 'owner-1', title: 'Melhores' }
+    const notice = { listId: 'list-1', userId: 'owner-1', title: 'Melhores' }
+
+    it('keys a like by list and person', async () => {
+      const { service, repository } = build()
+
+      await service.listLiked('fan-1', list)
+
+      expect(repository.create).toHaveBeenCalledWith({
+        userId: 'owner-1',
+        type: 'LIST_LIKED',
+        dedupeKey: 'list:list-1:like:fan-1',
+        actorId: 'fan-1',
+        data: { listId: 'list-1', title: 'Melhores' }
+      })
+    })
+
+    it.each([
+      ['listHidden', 'LIST_HIDDEN'],
+      ['listRestored', 'LIST_RESTORED'],
+      ['listRemoved', 'LIST_REMOVED']
+    ] as const)(
+      '%s replaces only the earlier moderation notice',
+      async (method, type) => {
+        const { service, repository } = build()
+
+        await service[method](notice)
+
+        const [prefix, input] = repository.replaceByKeyPrefix.mock.calls[0]
+        expect(prefix).toBe('list:list-1:mod:')
+        expect(input).toMatchObject({ type, userId: 'owner-1' })
+        expect(input.dedupeKey.startsWith(prefix)).toBe(true)
+      }
+    )
+
+    it('forgets every notice of a deleted list', async () => {
+      const { service, repository } = build()
+
+      await service.forgetList('owner-1', 'list-1')
+
+      expect(repository.deleteByKeyPrefix).toHaveBeenCalledWith(
+        'owner-1',
+        'list:list-1:'
+      )
+    })
+  })
 })

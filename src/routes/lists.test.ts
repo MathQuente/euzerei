@@ -11,6 +11,7 @@ vi.mock('../repositories/cache.repository', () => ({
   }
 }))
 
+import { Prisma } from '../database/prisma-client'
 import { errorHandler } from '../error-handler'
 import { Jwt } from '../jwt'
 import { ListRepository } from '../repositories/list.repository'
@@ -18,6 +19,7 @@ import { UserRepository } from '../repositories/users.repository'
 import { GameCacheService } from '../services/game-cache.service'
 import { setupZodTypeProvider } from '../utils/validator-compiler'
 import { listRoutes } from './lists'
+import { NotificationService } from '../services/notification.service'
 
 const OWNER = '0b8f6f0e-1111-4222-8333-944455556666'
 const OTHER = '1c9a7a1f-2222-4333-9444-a55566667777'
@@ -36,6 +38,10 @@ const stored = (over: Record<string, unknown> = {}) =>
     updatedAt: new Date('2026-12-26T00:00:00Z'),
     user: { id: OWNER, userName: 'dona' },
     items: [{ igdbId: 7, note: 'ótimo' }],
+    likes: [],
+    reports: [],
+    clonedFrom: null,
+    _count: { likes: 2 },
     ...over
   }) as never
 
@@ -126,7 +132,11 @@ describe('list routes', () => {
     ['PUT', `/lists/${LIST}`, body()],
     ['DELETE', `/lists/${LIST}`, undefined],
     ['POST', `/lists/${LIST}/items`, { igdbId: 7 }],
-    ['DELETE', `/lists/${LIST}/items/7`, undefined]
+    ['DELETE', `/lists/${LIST}/items/7`, undefined],
+    ['PUT', `/lists/${LIST}/like`, undefined],
+    ['DELETE', `/lists/${LIST}/like`, undefined],
+    ['POST', `/lists/${LIST}/clone`, undefined],
+    ['POST', `/lists/${LIST}/reports`, { reason: 'SPAM' }]
   ] as const)('%s %s needs a session', async (method, url, payload) => {
     expect((await app.inject({ method, url, payload })).statusCode).toBe(401)
   })
@@ -271,5 +281,205 @@ describe('list routes', () => {
       true,
       false
     ])
+  })
+
+  const access = (over: Record<string, unknown> = {}) =>
+    vi.spyOn(ListRepository.prototype, 'findAccess').mockResolvedValue({
+      id: LIST,
+      userId: OWNER,
+      title: 'Melhores',
+      visibility: 'PUBLIC',
+      hiddenAt: null,
+      updatedAt: new Date('2026-12-26T00:00:00Z'),
+      ...over
+    } as never)
+
+  const social = () => {
+    const repo = ListRepository.prototype
+    return {
+      like: vi.spyOn(repo, 'like').mockResolvedValue(true),
+      unlike: vi.spyOn(repo, 'unlike').mockResolvedValue(),
+      clone: vi.spyOn(repo, 'clone').mockResolvedValue({ id: LIST }),
+      report: vi.spyOn(repo, 'createReport').mockResolvedValue()
+    }
+  }
+
+  const socialRoutes = [
+    ['PUT', 'like', undefined, 204],
+    ['DELETE', 'like', undefined, 204],
+    ['POST', 'clone', undefined, 201],
+    ['POST', 'reports', { reason: 'SPAM' }, 201]
+  ] as const
+
+  const call = (
+    method: 'PUT' | 'POST' | 'DELETE',
+    action: string,
+    userId: string,
+    payload?: object
+  ) =>
+    app.inject({
+      method,
+      url: `/lists/${LIST}/${action}`,
+      cookies: as(userId),
+      payload
+    })
+
+  it.each(socialRoutes)(
+    '%s %s works on a public list from someone else',
+    async (method, action, payload, status) => {
+      access()
+      social()
+      vi.spyOn(NotificationService.prototype, 'listLiked').mockResolvedValue()
+
+      expect((await call(method, action, OTHER, payload)).statusCode).toBe(
+        status
+      )
+    }
+  )
+
+  it('removes the caller own like even after the list stops being visible', async () => {
+    access({ visibility: 'PRIVATE', hiddenAt: new Date() })
+    const { unlike } = social()
+
+    expect((await call('DELETE', 'like', OTHER)).statusCode).toBe(204)
+    expect(unlike).toHaveBeenCalledWith(LIST, OTHER)
+  })
+
+  const gated = socialRoutes.filter(([method]) => method !== 'DELETE')
+
+  describe.each(gated)('%s %s', (method, action, payload) => {
+    it.each([
+      ['private', { visibility: 'PRIVATE' }, OTHER, 404],
+      ['hidden', { hiddenAt: new Date() }, OTHER, 404],
+      ['own', {}, OWNER, 403]
+    ])('refuses a %s list', async (_label, over, userId, status) => {
+      access(over)
+      const spies = social()
+
+      expect((await call(method, action, userId, payload)).statusCode).toBe(
+        status
+      )
+      for (const spy of Object.values(spies)) {
+        expect(spy).not.toHaveBeenCalled()
+      }
+    })
+
+    it('answers 404 for a list that does not exist', async () => {
+      vi.spyOn(ListRepository.prototype, 'findAccess').mockResolvedValue(null)
+
+      expect((await call(method, action, OTHER, payload)).statusCode).toBe(404)
+    })
+  })
+
+  it('warns the owner only on the first like', async () => {
+    access()
+    const { like } = social()
+    const notice = vi
+      .spyOn(NotificationService.prototype, 'listLiked')
+      .mockResolvedValue()
+
+    await call('PUT', 'like', OTHER)
+    expect(notice).toHaveBeenCalledTimes(1)
+    like.mockResolvedValue(false)
+    await call('PUT', 'like', OTHER)
+
+    expect(notice).toHaveBeenCalledTimes(1)
+    expect(notice).toHaveBeenCalledWith(
+      OTHER,
+      expect.objectContaining({ id: LIST, userId: OWNER })
+    )
+  })
+
+  it.each([
+    ['full', 409],
+    ['missing', 404]
+  ] as const)('answers a %s clone with %i', async (result, status) => {
+    access()
+    social().clone.mockResolvedValue(result)
+
+    expect((await call('POST', 'clone', OTHER)).statusCode).toBe(status)
+  })
+
+  it('records a report with the edit it saw', async () => {
+    access()
+    const { report } = social()
+
+    await call('POST', 'reports', OTHER, { reason: 'SPOILER' })
+
+    expect(report).toHaveBeenCalledWith({
+      listId: LIST,
+      reporterId: OTHER,
+      reason: 'SPOILER',
+      listUpdatedAt: new Date('2026-12-26T00:00:00Z')
+    })
+  })
+
+  it('answers 409 to a repeated report and 400 to an unknown reason', async () => {
+    access()
+    social().report.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'x'
+      })
+    )
+
+    expect(
+      (await call('POST', 'reports', OTHER, { reason: 'SPAM' })).statusCode
+    ).toBe(409)
+    expect(
+      (await call('POST', 'reports', OTHER, { reason: 'x' })).statusCode
+    ).toBe(400)
+  })
+
+  it('tells the viewer about their like and report', async () => {
+    vi.mocked(ListRepository.prototype.findById).mockResolvedValue(
+      stored({ likes: [{ userId: OTHER }], reports: [{ id: 'r' }] })
+    )
+
+    expect((await get(OTHER)).json()).toMatchObject({
+      likesAmount: 2,
+      likedByMe: true,
+      reportedByMe: true,
+      hidden: false,
+      clonedFrom: null
+    })
+    expect(ListRepository.prototype.findById).toHaveBeenCalledWith(LIST, OTHER)
+  })
+
+  it.each([
+    ['public', 'PUBLIC', null, { listId: OTHER, userName: 'autora' }],
+    ['private', 'PRIVATE', null, null],
+    ['hidden', 'PUBLIC', new Date(), null]
+  ])(
+    'credits a %s origin only when anyone can see it',
+    async (_label, visibility, hiddenAt, expected) => {
+      vi.mocked(ListRepository.prototype.findById).mockResolvedValue(
+        stored({
+          clonedFrom: {
+            id: OTHER,
+            visibility,
+            hiddenAt,
+            user: { userName: 'autora' }
+          }
+        })
+      )
+
+      expect((await get()).json().clonedFrom).toEqual(expected)
+    }
+  )
+
+  it('clears the notices of a deleted list', async () => {
+    vi.spyOn(ListRepository.prototype, 'delete').mockResolvedValue(true)
+    const forget = vi
+      .spyOn(NotificationService.prototype, 'forgetList')
+      .mockResolvedValue()
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/lists/${LIST}`,
+      cookies: as(OWNER)
+    })
+
+    expect(forget).toHaveBeenCalledWith(OWNER, LIST)
   })
 })

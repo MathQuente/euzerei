@@ -29,3 +29,8 @@ export const HIDE_REVIEW_ACTION = 'Ocultou uma review'
 export const RESTORE_REVIEW_ACTION = 'Reexibiu uma review'
 export const DISMISS_REVIEW_ACTION = 'Manteve uma review'
 export const REMOVE_REVIEW_ACTION = 'Removeu uma review'
+
+export const HIDE_LIST_ACTION = 'Ocultou uma lista'
+export const RESTORE_LIST_ACTION = 'Reexibiu uma lista'
+export const DISMISS_LIST_ACTION = 'Manteve uma lista'
+export const REMOVE_LIST_ACTION = 'Removeu uma lista'

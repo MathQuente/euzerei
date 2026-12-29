@@ -179,8 +179,12 @@ The `url` is no longer allowed in the `datasource` block of the schema. The Pris
 
 85 routes. "auth" means `preValidation: [app.authenticate]`; "optional" means `app.tryAuthenticate`. Every route is also under the global limit of 300 requests per minute per IP (Redis store); the "limit" column shows per-route overrides.
 
-### Listas de jogos (routes/lists.ts → ListController → ListService → ListRepository), 8 rotas
+### Listas de jogos (routes/lists.ts → ListController → ListService → ListRepository), 12 rotas
 Registradas sem prefixo. `GET /lists/:listId` usa `app.tryAuthenticate`: lista privada ou oculta (`hidden_at`) só abre para o dono (404 para os demais); com sessão, devolve `playedIds` (status Jogado). `PUT /lists/:listId` salva metadados e itens num pedido só, com `version` (409 se mudou). `POST`/`DELETE /lists/:listId/items` também sobem a `version`. `GET /lists/mine` traz todas as do dono (com `containsGame` se vier `igdbId`); `GET /users/:userId/lists` só as públicas com jogos. Limites em `utils/game-list.ts`: 100 listas, 200 jogos. A limpeza do catálogo (`findReferencedIgdbIds`) conta os itens de lista.
+
+Curtir (`PUT`/`DELETE /lists/:listId/like`, idempotentes), clonar (`POST /lists/:listId/clone`) e denunciar (`POST /lists/:listId/reports`) só valem para lista visível e de outra pessoa: 403 na própria, 404 na privada ou oculta. Tirar a curtida não exige visibilidade: apaga só a do próprio usuário e responde sempre 204. A curtida não mexe em `updated_at` nem em `version`. A cópia nasce privada, sem descrição e notas; `clonedFrom` só aparece enquanto a origem é visível a qualquer um, para não vazar. Avisos: `list:<id>:like:<quem>` (um por pessoa e lista) e `list:<id>:mod:…` (a situação atual substitui a anterior); excluir a lista apaga os dois.
+
+**Moderação (`/admin/lists`)** espelha `/admin/reviews`. A fila, o detalhe e as ações só enxergam lista denunciada ou oculta, para o painel não ler as outras (privadas inclusive). Ocultar e reexibir usam SQL cru para não mexer em `updated_at`, que marca "editada depois da denúncia".
 
 ### `/auth` (routes/auth.ts → AuthController → AuthService), 13 routes
 | Method | Path | Auth | Limit | Notes |

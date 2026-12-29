@@ -13,6 +13,7 @@ import {
 import { isRecordNotFound } from '../utils/prisma-errors'
 import { logError } from '../utils/respond-unavailable'
 import { NotificationService } from './notification.service'
+import { reportsText } from '../utils/review-reason'
 
 export interface ReviewActionActor {
   actorId: string
@@ -20,10 +21,6 @@ export interface ReviewActionActor {
 }
 
 const NOT_FOUND = 'Review não encontrada.'
-
-function reportsText(count: number): string {
-  return `${count} ${count === 1 ? 'denúncia' : 'denúncias'}`
-}
 
 export class AdminReviewActionsService {
   constructor(

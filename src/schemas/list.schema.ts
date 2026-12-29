@@ -65,6 +65,8 @@ export const ListsResponseSchema = z.object({
       ranked: z.boolean(),
       visibility,
       gamesAmount: z.number(),
+      likesAmount: z.number(),
+      hidden: z.boolean().optional(),
       covers: z.array(z.string().nullable()),
       updatedAt: z.string(),
       containsGame: z.boolean().optional()
@@ -82,6 +84,13 @@ export const ListResponseSchema = z.object({
   updatedAt: z.string(),
   isOwner: z.boolean(),
   owner: z.object({ id: z.uuid(), userName: z.string().nullable() }),
+  likesAmount: z.number(),
+  likedByMe: z.boolean(),
+  reportedByMe: z.boolean(),
+  hidden: z.boolean(),
+  clonedFrom: z
+    .object({ listId: z.uuid(), userName: z.string().nullable() })
+    .nullable(),
   items: z.array(
     z.object({
       igdbId: z.number(),

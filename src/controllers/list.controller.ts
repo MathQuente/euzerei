@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { ListService } from '../services/list.service'
 import * as ListSchema from '../schemas/list.schema'
+import type { ReportReviewBodySchema } from '../schemas/review.schema'
 
 export class ListController {
   constructor(private listService: ListService) {}
@@ -74,6 +75,43 @@ export class ListController {
     >
     await this.listService.removeItem(listId, request.user.userId, igdbId)
     return reply.status(204).send()
+  }
+
+  async like(request: FastifyRequest, reply: FastifyReply) {
+    const { listId } = request.params as z.output<
+      typeof ListSchema.ListParamsSchema
+    >
+    await this.listService.like(listId, request.user.userId)
+    return reply.status(204).send()
+  }
+
+  async unlike(request: FastifyRequest, reply: FastifyReply) {
+    const { listId } = request.params as z.output<
+      typeof ListSchema.ListParamsSchema
+    >
+    await this.listService.unlike(listId, request.user.userId)
+    return reply.status(204).send()
+  }
+
+  async clone(request: FastifyRequest, reply: FastifyReply) {
+    const { listId } = request.params as z.output<
+      typeof ListSchema.ListParamsSchema
+    >
+    const list = await this.listService.clone(listId, request.user.userId)
+    return reply.status(201).send(list)
+  }
+
+  async report(request: FastifyRequest, reply: FastifyReply) {
+    const { listId } = request.params as z.output<
+      typeof ListSchema.ListParamsSchema
+    >
+    const { reason } = request.body as z.output<typeof ReportReviewBodySchema>
+    const result = await this.listService.report(
+      listId,
+      request.user.userId,
+      reason
+    )
+    return reply.status(201).send(result)
   }
 
   async delete(request: FastifyRequest, reply: FastifyReply) {

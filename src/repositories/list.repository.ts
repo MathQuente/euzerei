@@ -1,4 +1,4 @@
-import { Prisma } from '../database/prisma-client'
+import { Prisma, type ReviewReportReason } from '../database/prisma-client'
 import { prisma } from '../database/db'
 import {
   LIST_COVERS,
@@ -50,12 +50,92 @@ export class ListRepository {
     })
   }
 
-  async findById(id: string) {
+  /** A cópia nasce privada e sem os textos do autor. */
+  async clone(sourceId: string, userId: string) {
+    return prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
+      const count = await tx.gameList.count({ where: { userId } })
+      if (count >= MAX_LISTS_PER_USER) return 'full'
+      const source = await tx.gameList.findUnique({
+        where: { id: sourceId },
+        select: {
+          title: true,
+          ranked: true,
+          items: {
+            orderBy: { position: 'asc' },
+            select: { igdbId: true, position: true }
+          }
+        }
+      })
+      if (!source) return 'missing'
+      return tx.gameList.create({
+        data: {
+          userId,
+          title: source.title,
+          ranked: source.ranked,
+          visibility: 'PRIVATE',
+          clonedFromId: sourceId,
+          items: { createMany: { data: source.items } }
+        },
+        select: { id: true }
+      })
+    })
+  }
+
+  async findAccess(id: string) {
+    return prisma.gameList.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        visibility: true,
+        hiddenAt: true,
+        updatedAt: true
+      }
+    })
+  }
+
+  /** Devolve false quando a curtida já existia. */
+  async like(listId: string, userId: string) {
+    const { count } = await prisma.gameListLike.createMany({
+      data: [{ listId, userId }],
+      skipDuplicates: true
+    })
+    return count === 1
+  }
+
+  async unlike(listId: string, userId: string) {
+    await prisma.gameListLike.deleteMany({ where: { listId, userId } })
+  }
+
+  async createReport(data: {
+    listId: string
+    reporterId: string
+    reason: ReviewReportReason
+    listUpdatedAt: Date
+  }) {
+    await prisma.gameListReport.create({ data })
+  }
+
+  async findById(id: string, viewerId: string | null) {
+    const mine = viewerId ?? ''
     return prisma.gameList.findUnique({
       where: { id },
       include: {
         user: { select: { id: true, userName: true } },
-        items: { orderBy: { position: 'asc' } }
+        items: { orderBy: { position: 'asc' } },
+        likes: { where: { userId: mine }, select: { userId: true } },
+        reports: { where: { reporterId: mine }, select: { id: true } },
+        clonedFrom: {
+          select: {
+            id: true,
+            visibility: true,
+            hiddenAt: true,
+            user: { select: { userName: true } }
+          }
+        },
+        _count: { select: { likes: true } }
       }
     })
   }
@@ -82,7 +162,7 @@ export class ListRepository {
             take: LIST_COVERS,
             select: { igdbId: true }
           },
-          _count: { select: { items: true } }
+          _count: { select: { items: true, likes: true } }
         }
       })
     ])
