@@ -1,4 +1,5 @@
 import z from 'zod'
+import type { ReviewReportReason } from '../database/prisma-client'
 import { ClientError } from '../errors/client-error'
 import {
   ListData,
@@ -7,38 +8,106 @@ import {
 } from '../repositories/list.repository'
 import { UserRepository } from '../repositories/users.repository'
 import { MAX_LIST_ITEMS, MAX_LISTS_PER_USER } from '../utils/game-list'
+import { isUniqueViolation } from '../utils/prisma-errors'
 import { GameCacheService } from './game-cache.service'
+import { NotificationService } from './notification.service'
 
 const CACHE_BATCH = 4
 
 const listNotFound = () => new ClientError('Lista não encontrada.', 404)
 
+const listLimit = () =>
+  new ClientError(`Você chegou ao limite de ${MAX_LISTS_PER_USER} listas.`, 409)
+
+/** Quem não é o dono só enxerga lista pública e não ocultada. */
+function visibleToOthers(list: { visibility: string; hiddenAt: Date | null }) {
+  return list.visibility === 'PUBLIC' && list.hiddenAt === null
+}
+
 export class ListService {
   constructor(
     private listRepository: ListRepository,
     private userRepository: UserRepository,
-    private gameCacheService: GameCacheService
+    private gameCacheService: GameCacheService,
+    private notifications: Pick<
+      NotificationService,
+      'listLiked' | 'forgetList'
+    > = new NotificationService()
   ) {}
 
   async create(userId: string, data: ListData) {
     const list = await this.listRepository.create(userId, data)
-    if (!list) {
-      throw new ClientError(
-        `Você chegou ao limite de ${MAX_LISTS_PER_USER} listas.`,
-        409
-      )
+    if (!list) throw listLimit()
+    return list
+  }
+
+  async like(listId: string, userId: string) {
+    const list = await this.requireVisibleFromOther(
+      listId,
+      userId,
+      'Você não pode curtir a sua própria lista.'
+    )
+    if (await this.listRepository.like(listId, userId)) {
+      await this.notifications.listLiked(userId, list)
     }
+  }
+
+  async unlike(listId: string, userId: string) {
+    await this.listRepository.unlike(listId, userId)
+  }
+
+  async clone(listId: string, userId: string) {
+    await this.requireVisibleFromOther(
+      listId,
+      userId,
+      'Você não pode clonar a sua própria lista.'
+    )
+    const result = await this.listRepository.clone(listId, userId)
+    if (result === 'full') throw listLimit()
+    if (result === 'missing') throw listNotFound()
+    return result
+  }
+
+  async report(listId: string, userId: string, reason: ReviewReportReason) {
+    const list = await this.requireVisibleFromOther(
+      listId,
+      userId,
+      'Você não pode denunciar a sua própria lista.'
+    )
+    try {
+      await this.listRepository.createReport({
+        listId,
+        reporterId: userId,
+        reason,
+        listUpdatedAt: list.updatedAt
+      })
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ClientError('Você já denunciou esta lista.', 409)
+      }
+      throw error
+    }
+    return { reported: true as const }
+  }
+
+  private async requireVisibleFromOther(
+    listId: string,
+    userId: string,
+    ownMessage: string
+  ) {
+    const list = await this.listRepository.findAccess(listId)
+    if (!list) throw listNotFound()
+    if (list.userId === userId) throw new ClientError(ownMessage, 403)
+    if (!visibleToOthers(list)) throw listNotFound()
     return list
   }
 
   async getList(listId: string, viewerId: string | null) {
-    const list = await this.listRepository.findById(listId)
+    const list = await this.listRepository.findById(listId, viewerId)
     if (!list) throw listNotFound()
 
     const isOwner = list.userId === viewerId
-    if (!isOwner && (list.visibility !== 'PUBLIC' || list.hiddenAt)) {
-      throw listNotFound()
-    }
+    if (!isOwner && !visibleToOthers(list)) throw listNotFound()
 
     const igdbIds = list.items.map(item => item.igdbId)
     const [games, ratings, playedIds] = await Promise.all([
@@ -50,6 +119,10 @@ export class ListService {
     ])
     const gameById = new Map(games.map(game => [game.igdbId, game]))
     const ratingById = new Map(ratings.map(r => [r.igdbId, r.value]))
+    const origin =
+      list.clonedFrom && visibleToOthers(list.clonedFrom)
+        ? list.clonedFrom
+        : null
 
     return {
       id: list.id,
@@ -61,6 +134,14 @@ export class ListService {
       updatedAt: list.updatedAt.toISOString(),
       isOwner,
       owner: { id: list.user.id, userName: list.user.userName },
+      likesAmount: list._count.likes,
+      likedByMe: list.likes.length > 0,
+      reportedByMe: list.reports.length > 0,
+      hidden: list.hiddenAt !== null,
+      clonedFrom: origin && {
+        listId: origin.id,
+        userName: origin.user.userName
+      },
       items: list.items.map(item => {
         const game = gameById.get(item.igdbId)
         return {
@@ -133,8 +214,10 @@ export class ListService {
         ranked: list.ranked,
         visibility: list.visibility,
         gamesAmount: list._count.items,
+        likesAmount: list._count.likes,
         covers: list.items.map(item => covers.get(item.igdbId) ?? null),
         updatedAt: list.updatedAt.toISOString(),
+        ...(!publicOnly && { hidden: list.hiddenAt !== null }),
         ...(containing && { containsGame: containing.has(list.id) })
       }))
     }
@@ -192,6 +275,7 @@ export class ListService {
   async delete(listId: string, userId: string) {
     const deleted = await this.listRepository.delete(listId, userId)
     if (!deleted) throw listNotFound()
+    await this.notifications.forgetList(userId, listId)
   }
 
   private async assertOwner(listId: string, userId: string) {

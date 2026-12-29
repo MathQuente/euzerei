@@ -10,6 +10,23 @@ export interface ReviewActionAudit {
   detailFor: (closedReports: number) => string
 }
 
+export function writeModerationAudit(
+  tx: Pick<typeof prisma, 'auditLog'>,
+  audit: ReviewActionAudit,
+  closedReports: number
+) {
+  return tx.auditLog.create({
+    data: {
+      actorId: audit.actorId,
+      action: audit.action,
+      area: 'MODERATION',
+      target: audit.target,
+      detail: audit.detailFor(closedReports),
+      ip: audit.ip
+    }
+  })
+}
+
 export class AdminReviewActionsRepository {
   async findTarget(id: string) {
     const review = await prisma.review.findUnique({
@@ -73,7 +90,7 @@ export class AdminReviewActionsRepository {
           resolution: 'HIDDEN'
         }
       })
-      await this.writeAudit(tx, audit, count)
+      await writeModerationAudit(tx, audit, count)
       return true
     })
   }
@@ -84,7 +101,7 @@ export class AdminReviewActionsRepository {
         UPDATE reviews SET hidden_at = NULL WHERE id = ${id} AND hidden_at IS NOT NULL
       `
       if (changed !== 1) return false
-      await this.writeAudit(tx, audit, 0)
+      await writeModerationAudit(tx, audit, 0)
       return true
     })
   }
@@ -101,7 +118,7 @@ export class AdminReviewActionsRepository {
         }
       })
       if (count === 0) return false
-      await this.writeAudit(tx, audit, count)
+      await writeModerationAudit(tx, audit, count)
       return true
     })
   }
@@ -109,22 +126,5 @@ export class AdminReviewActionsRepository {
   /** Apaga a review; as denúncias dela vão em cascata. */
   deleteReview(id: string) {
     return prisma.review.delete({ where: { id }, select: { id: true } })
-  }
-
-  private writeAudit(
-    tx: Pick<typeof prisma, 'auditLog'>,
-    audit: ReviewActionAudit,
-    closedReports: number
-  ) {
-    return tx.auditLog.create({
-      data: {
-        actorId: audit.actorId,
-        action: audit.action,
-        area: 'MODERATION',
-        target: audit.target,
-        detail: audit.detailFor(closedReports),
-        ip: audit.ip
-      }
-    })
   }
 }

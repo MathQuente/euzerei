@@ -8,6 +8,7 @@ import { adminCatalogRoutes } from './admin-catalog'
 import { adminOverviewRoutes } from './admin-overview'
 import { adminSecurityRoutes } from './admin-security'
 import { adminReviewsRoutes } from './admin-reviews'
+import { adminListsRoutes } from './admin-lists'
 import { adminHealthRoutes } from './admin-health'
 import { adminImportsRoutes, adminQueuesRoutes } from './admin-imports'
 import { userRateLimit } from '../utils/user-rate-limit'
@@ -48,5 +49,6 @@ export async function adminRoutes(app: FastifyInstance) {
   app.register(adminQueuesRoutes, { prefix: '/queues' })
   app.register(adminUsersRoutes, { prefix: '/users' })
   app.register(adminReviewsRoutes, { prefix: '/reviews' })
+  app.register(adminListsRoutes, { prefix: '/lists' })
   app.register(adminSettingsRoutes, { prefix: '/settings' })
 }

@@ -36,6 +36,13 @@ export interface ReviewNotice {
   reason?: ReviewReportReason
 }
 
+export interface ListNotice {
+  listId: string
+  userId: string
+  title: string
+  reason?: ReviewReportReason
+}
+
 export type MarkReadInput = { ids: string[] } | { before: string }
 
 export class NotificationService {
@@ -142,6 +149,52 @@ export class NotificationService {
     )
   }
 
+  /** Um aviso por pessoa e lista: curtir de novo não repete. */
+  async listLiked(
+    likerId: string,
+    list: { id: string; userId: string; title: string }
+  ) {
+    await this.create('list liked', {
+      userId: list.userId,
+      type: 'LIST_LIKED',
+      dedupeKey: `${listKeyPrefix(list.id)}like:${likerId}`,
+      actorId: likerId,
+      data: { listId: list.id, title: list.title }
+    })
+  }
+
+  async listHidden(notice: ListNotice, at: Date = this.now()) {
+    await this.replaceListNotice(
+      notice,
+      'LIST_HIDDEN',
+      `hidden:${at.getTime()}`,
+      notice.reason
+    )
+  }
+
+  async listRestored(notice: ListNotice, at: Date = this.now()) {
+    await this.replaceListNotice(
+      notice,
+      'LIST_RESTORED',
+      `restored:${at.getTime()}`
+    )
+  }
+
+  async listRemoved(notice: ListNotice) {
+    await this.replaceListNotice(
+      notice,
+      'LIST_REMOVED',
+      'removed',
+      notice.reason
+    )
+  }
+
+  async forgetList(userId: string, listId: string) {
+    await this.safely('list cleanup', () =>
+      this.repository.deleteByKeyPrefix(userId, listKeyPrefix(listId))
+    )
+  }
+
   async unreadCount(userId: string) {
     const count = await this.repository.countUnread(userId, this.cutoff())
     return { count }
@@ -206,6 +259,24 @@ export class NotificationService {
     )
   }
 
+  /** A situação da moderação substitui a anterior; as curtidas ficam. */
+  private replaceListNotice(
+    { listId, userId, title }: ListNotice,
+    type: 'LIST_HIDDEN' | 'LIST_RESTORED' | 'LIST_REMOVED',
+    event: string,
+    reason?: ReviewReportReason
+  ) {
+    const prefix = `${listKeyPrefix(listId)}mod:`
+    return this.safely('list moderation', () =>
+      this.repository.replaceByKeyPrefix(prefix, {
+        userId,
+        type,
+        dedupeKey: `${prefix}${event}`,
+        data: { listId, title, ...(reason && { reason }) }
+      })
+    )
+  }
+
   private create(what: string, input: NotificationInput) {
     return this.safely(what, () => this.repository.create(input))
   }
@@ -224,6 +295,10 @@ export class NotificationService {
 
 function reviewKeyPrefix(reviewId: string) {
   return `review:${reviewId}:`
+}
+
+function listKeyPrefix(listId: string) {
+  return `list:${listId}:`
 }
 
 /** O id do job se repete por pessoa; o instante final distingue as execuções. */

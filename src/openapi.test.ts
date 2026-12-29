@@ -63,6 +63,9 @@ type Paths = Record<string, Record<string, Operation>>
 const BODYLESS = [
   'PATCH /users/psn/',
   'POST /admin/catalog/runs/current/cancel',
+  'POST /admin/lists/{id}/dismiss',
+  'POST /admin/lists/{id}/hide',
+  'POST /admin/lists/{id}/restore',
   'POST /admin/me/sessions/revoke-others',
   'POST /admin/queues/{store}/jobs/{id}/retry',
   'POST /admin/queues/{store}/pause',
@@ -81,6 +84,7 @@ const BODYLESS = [
   'POST /auth/refresh',
   'POST /auth/resend-verification',
   'POST /follows/{userId}',
+  'POST /lists/{listId}/clone',
   'POST /panel/auth/logout',
   'POST /users/image-upload-signature',
   'POST /users/psn/import',
@@ -91,6 +95,7 @@ const BODYLESS = [
   'POST /users/suggestions/{igdbId}/undo',
   'POST /users/xbox/import',
   'POST /users/xbox/oauth',
+  'PUT /lists/{listId}/like',
   'PUT /users/platforms/{igdbId}/{platform}/{console}'
 ]
 

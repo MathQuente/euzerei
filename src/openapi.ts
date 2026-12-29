@@ -14,6 +14,7 @@ const TAG_SUBGROUPS = [
   'catalog',
   'health',
   'imports',
+  'lists',
   'overview',
   'queues',
   'reviews',

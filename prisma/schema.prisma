@@ -73,6 +73,9 @@ model User {
   causedNotifications   Notification[]     @relation("NotificationActor")
   wrappedSnapshots      WrappedSnapshot[]
   gameLists             GameList[]
+  gameListLikes         GameListLike[]
+  listReports           GameListReport[]   @relation("ListReporter")
+  resolvedListReports   GameListReport[]   @relation("ListReportResolver")
 
   following Follow[] @relation("FollowFollower")
   followers Follow[] @relation("FollowFollowing")
@@ -173,17 +176,17 @@ enum Console {
 }
 
 model UserGamePlatform {
-  id          String    @id @default(uuid())
-  userGameId  String    @map("user_game_id")
-  platform    Platform
-  console     Console   @default(UNKNOWN)
-  hoursPlayed Decimal?  @map("hours_played") @db.Decimal(6, 2)
-  completions Int       @default(0)
-  completedAt DateTime? @map("completed_at")
+  id                 String    @id @default(uuid())
+  userGameId         String    @map("user_game_id")
+  platform           Platform
+  console            Console   @default(UNKNOWN)
+  hoursPlayed        Decimal?  @map("hours_played") @db.Decimal(6, 2)
+  completions        Int       @default(0)
+  completedAt        DateTime? @map("completed_at")
   // A pessoa disse que não sabe a data: diferente de nunca ter informado.
-  completedAtUnknown Boolean @default(false) @map("completed_at_unknown")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  completedAtUnknown Boolean   @default(false) @map("completed_at_unknown")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
   userGame     UserGame               @relation(fields: [userGameId], references: [id], onDelete: Cascade)
   accountHours PlatformAccountHours[]
@@ -302,13 +305,13 @@ model GameCache {
 }
 
 model Review {
-  id        String   @id @default(uuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String   @map("user_id")
-  igdbId    Int      @map("igdb_id")
+  id        String    @id @default(uuid())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String    @map("user_id")
+  igdbId    Int       @map("igdb_id")
   text      String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
   hiddenAt  DateTime? @map("hidden_at")
 
   reports ReviewReport[]
@@ -364,20 +367,26 @@ model UserGameStats {
 }
 
 model GameList {
-  id          String         @id @default(uuid())
-  userId      String         @map("user_id")
-  title       String
-  description String?
-  ranked      Boolean        @default(false)
-  visibility  ListVisibility @default(PUBLIC)
-  hiddenAt    DateTime?      @map("hidden_at")
-  version     Int            @default(1)
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at")
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items       GameListItem[]
+  id           String           @id @default(uuid())
+  userId       String           @map("user_id")
+  title        String
+  description  String?
+  ranked       Boolean          @default(false)
+  visibility   ListVisibility   @default(PUBLIC)
+  hiddenAt     DateTime?        @map("hidden_at")
+  version      Int              @default(1)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at")
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items        GameListItem[]
+  clonedFromId String?          @map("cloned_from_id")
+  clonedFrom   GameList?        @relation("GameListClone", fields: [clonedFromId], references: [id], onDelete: SetNull)
+  clones       GameList[]       @relation("GameListClone")
+  likes        GameListLike[]
+  reports      GameListReport[]
 
   @@index([userId, updatedAt])
+  @@index([clonedFromId])
   @@map("game_lists")
 }
 
@@ -394,6 +403,38 @@ model GameListItem {
   @@unique([listId, position])
   @@index([igdbId])
   @@map("game_list_items")
+}
+
+model GameListLike {
+  listId    String   @map("list_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  list      GameList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([listId, userId])
+  @@index([userId])
+  @@map("game_list_likes")
+}
+
+model GameListReport {
+  id            String                  @id @default(uuid())
+  list          GameList                @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId        String                  @map("list_id")
+  reporter      User?                   @relation("ListReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterId    String?                 @map("reporter_id")
+  reason        ReviewReportReason
+  listUpdatedAt DateTime                @map("list_updated_at")
+  createdAt     DateTime                @default(now()) @map("created_at")
+  resolvedAt    DateTime?               @map("resolved_at")
+  resolvedBy    User?                   @relation("ListReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedById  String?                 @map("resolved_by")
+  resolution    ReviewReportResolution?
+
+  @@unique([listId, reporterId])
+  @@index([resolvedAt, createdAt])
+  @@index([reporterId])
+  @@map("game_list_reports")
 }
 
 enum ListVisibility {
@@ -554,6 +595,10 @@ enum NotificationType {
   REVIEW_REMOVED
   REVIEW_RESTORED
   WRAPPED_READY
+  LIST_LIKED
+  LIST_HIDDEN
+  LIST_REMOVED
+  LIST_RESTORED
 }
 
 model Notification {
