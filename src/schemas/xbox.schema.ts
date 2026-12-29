@@ -38,3 +38,5 @@ export const ImportStatusResponseSchema = importStatusResponseSchema(
       .optional()
   })
 )
+
+export { OAuthCallbackQuerySchema as XboxCallbackQuerySchema } from './auth.schema'

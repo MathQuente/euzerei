@@ -32,7 +32,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.post(
     '/lists',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: writeLimit,
       schema: {
         body: ListSchema.CreateListBodySchema,
@@ -45,7 +45,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.get(
     '/lists/mine',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: ListSchema.MyListsQuerySchema,
         response: { 200: ListSchema.ListsResponseSchema, ...errors }
@@ -69,7 +69,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.get(
     '/lists/:listId',
     {
-      preHandler: [app.tryAuthenticate],
+      preValidation: [app.tryAuthenticate],
       schema: {
         params: ListSchema.ListParamsSchema,
         response: { 200: ListSchema.ListResponseSchema, ...errors }
@@ -81,7 +81,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.put(
     '/lists/:listId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: writeLimit,
       schema: {
         params: ListSchema.ListParamsSchema,
@@ -95,7 +95,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.delete(
     '/lists/:listId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: writeLimit,
       schema: {
         params: ListSchema.ListParamsSchema,
@@ -108,7 +108,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.post(
     '/lists/:listId/items',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: writeLimit,
       schema: {
         params: ListSchema.ListParamsSchema,
@@ -122,7 +122,7 @@ export async function listRoutes(app: FastifyInstance) {
   routes.delete(
     '/lists/:listId/items/:igdbId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: writeLimit,
       schema: {
         params: ListSchema.ListItemParamsSchema,

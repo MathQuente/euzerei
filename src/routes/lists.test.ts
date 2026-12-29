@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fastify, { FastifyInstance } from 'fastify'
-import {
-  serializerCompiler,
-  validatorCompiler
-} from 'fastify-type-provider-zod'
 
 vi.mock('../database/db', () => ({ prisma: {} }))
 vi.mock('../database/redis', () => ({ redis: {} }))
@@ -20,6 +16,7 @@ import { Jwt } from '../jwt'
 import { ListRepository } from '../repositories/list.repository'
 import { UserRepository } from '../repositories/users.repository'
 import { GameCacheService } from '../services/game-cache.service'
+import { setupZodTypeProvider } from '../utils/validator-compiler'
 import { listRoutes } from './lists'
 
 const OWNER = '0b8f6f0e-1111-4222-8333-944455556666'
@@ -71,8 +68,7 @@ describe('list routes', () => {
     vi.spyOn(repo, 'isOwner').mockResolvedValue(true)
     vi.spyOn(repo, 'findPlayedIds').mockResolvedValue([7])
     app = fastify()
-    app.setValidatorCompiler(validatorCompiler)
-    app.setSerializerCompiler(serializerCompiler)
+    setupZodTypeProvider(app)
     app.setErrorHandler(errorHandler)
     Jwt.initSetup(app)
     await app.register(listRoutes)
@@ -242,7 +238,6 @@ describe('list routes', () => {
 
       expect(response.statusCode).toBe(404)
       expect(ListRepository.prototype.isOwner).toHaveBeenCalledWith(LIST, OTHER)
-      // `findGames` é o primeiro passo da busca de jogos, antes do IGDB.
       expect(ListRepository.prototype.findGames).not.toHaveBeenCalled()
     }
   )

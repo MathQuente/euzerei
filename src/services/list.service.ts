@@ -9,7 +9,6 @@ import { UserRepository } from '../repositories/users.repository'
 import { MAX_LIST_ITEMS, MAX_LISTS_PER_USER } from '../utils/game-list'
 import { GameCacheService } from './game-cache.service'
 
-// Jogo fora do cache vai ao IGDB: poucos por vez, para uma lista de 200 não virar rajada.
 const CACHE_BATCH = 4
 
 const listNotFound = () => new ClientError('Lista não encontrada.', 404)
@@ -84,7 +83,6 @@ export class ListService {
     return this.summaries(userId, { ...page, publicOnly: false })
   }
 
-  /** Aceita UUID ou handle, como as outras rotas de perfil. */
   async getUserLists(ref: string, page: { pageIndex: number; limit: number }) {
     const userId = z.uuid().safeParse(ref).success
       ? ref
@@ -196,7 +194,6 @@ export class ListService {
     if (!deleted) throw listNotFound()
   }
 
-  // Antes de buscar jogos: quem não é dono não pode gastar consultas ao IGDB.
   private async assertOwner(listId: string, userId: string) {
     if (!(await this.listRepository.isOwner(listId, userId))) {
       throw listNotFound()
@@ -208,8 +205,6 @@ export class ListService {
     const known = new Set(cached.map(game => game.igdbId))
     const missing = igdbIds.filter(id => !known.has(id))
 
-    // Para no primeiro lote com id inexistente: ids inventados não podem
-    // virar 200 consultas ao IGDB por salvamento.
     for (let i = 0; i < missing.length; i += CACHE_BATCH) {
       const found = await Promise.all(
         missing

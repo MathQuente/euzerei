@@ -52,7 +52,6 @@ describe('notification routes', () => {
     ['GET', '/notifications/unread-count'],
     ['POST', '/notifications/read']
   ] as const)('%s %s needs a session', async (method, url) => {
-    // O corpo é validado antes do login nas rotas do projeto: manda um válido.
     const payload = method === 'POST' ? { ids: [ID] } : undefined
 
     expect((await app.inject({ method, url, payload })).statusCode).toBe(401)

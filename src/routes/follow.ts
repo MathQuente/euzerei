@@ -16,7 +16,7 @@ export async function followRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:userId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: FollowSchema.FollowParamsSchema,
         response: {
@@ -34,7 +34,7 @@ export async function followRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/:userId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: FollowSchema.FollowParamsSchema,
         response: {
@@ -49,7 +49,7 @@ export async function followRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/status/:userId',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: FollowSchema.FollowParamsSchema,
         response: {

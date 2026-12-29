@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import * as GameSchema from '../schemas/game.schema'
 import { GameService } from '../services/games.service'
@@ -6,7 +7,9 @@ export class GameController {
   constructor(private gameService: GameService) {}
 
   async getGame(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = GameSchema.GameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof GameSchema.GameParamsSchema
+    >
 
     const { game, relatedGames } = await this.gameService.findGameById(igdbId)
 
@@ -14,7 +17,9 @@ export class GameController {
   }
 
   async getGameBySlug(request: FastifyRequest, reply: FastifyReply) {
-    const { slug } = GameSchema.GameSlugParamsSchema.parse(request.params)
+    const { slug } = request.params as z.output<
+      typeof GameSchema.GameSlugParamsSchema
+    >
 
     const { game, relatedGames } = await this.gameService.findGameBySlug(slug)
 
@@ -23,7 +28,7 @@ export class GameController {
 
   async getAllGames(request: FastifyRequest, reply: FastifyReply) {
     const { query, limit, pageIndex, sortBy, sortOrder, platforms } =
-      GameSchema.GameQueryStringSchema.parse(request.query)
+      request.query as z.output<typeof GameSchema.GameQueryStringSchema>
     const userId = request.user?.userId
 
     const { games, total } = await this.gameService.findAllGames(
@@ -54,7 +59,9 @@ export class GameController {
   }
 
   async getSimilarGames(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = GameSchema.GameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof GameSchema.GameParamsSchema
+    >
     const userId = request.user?.userId
 
     const similarGames = await this.gameService.findSimilarGames(igdbId, userId)
@@ -63,9 +70,9 @@ export class GameController {
   }
 
   async getComingSoonGames(request: FastifyRequest, reply: FastifyReply) {
-    const { limit, pageIndex } = GameSchema.ComingSoonQueryStringSchema.parse(
-      request.query
-    )
+    const { limit, pageIndex } = request.query as z.output<
+      typeof GameSchema.ComingSoonQueryStringSchema
+    >
     const userId = request.user?.userId
 
     const { games, total } = await this.gameService.findComingSoonGames(

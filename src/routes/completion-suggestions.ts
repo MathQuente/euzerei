@@ -38,7 +38,7 @@ export async function completionSuggestionRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().get(
     '/',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         querystring: SuggestionSchema.SuggestionListQuerySchema,
         response: {
@@ -53,7 +53,7 @@ export async function completionSuggestionRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:igdbId/accept',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: SuggestionSchema.SuggestionParamsSchema,
         response: {
@@ -68,7 +68,7 @@ export async function completionSuggestionRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:igdbId/dismiss',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: SuggestionSchema.SuggestionParamsSchema,
         response: {
@@ -83,7 +83,7 @@ export async function completionSuggestionRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/:igdbId/undo',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       schema: {
         params: SuggestionSchema.SuggestionParamsSchema,
         response: {

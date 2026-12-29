@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { ImportListQuerySchema } from '../schemas/admin-imports.schema'
 import {
@@ -11,7 +12,7 @@ export class AdminImportsController {
   constructor(private adminImportsService: AdminImportsService) {}
 
   async list(request: FastifyRequest, reply: FastifyReply) {
-    const query = ImportListQuerySchema.parse(request.query)
+    const query = request.query as z.output<typeof ImportListQuerySchema>
 
     return reply.send(await this.adminImportsService.list(query))
   }
@@ -37,7 +38,7 @@ export class AdminImportsController {
     reply: FastifyReply,
     paused: boolean
   ) {
-    const { store } = QueueStoreParamsSchema.parse(request.params)
+    const { store } = request.params as z.output<typeof QueueStoreParamsSchema>
 
     return reply.send(
       await this.adminImportsService.setQueuePaused(store, paused, {
@@ -48,7 +49,9 @@ export class AdminImportsController {
   }
 
   async retryJob(request: FastifyRequest, reply: FastifyReply) {
-    const { store, id } = FailedJobParamsSchema.parse(request.params)
+    const { store, id } = request.params as z.output<
+      typeof FailedJobParamsSchema
+    >
 
     return reply.send(
       await this.adminImportsService.retryFailedJob(store, id, {
@@ -59,7 +62,9 @@ export class AdminImportsController {
   }
 
   async discardJob(request: FastifyRequest, reply: FastifyReply) {
-    const { store, id } = FailedJobParamsSchema.parse(request.params)
+    const { store, id } = request.params as z.output<
+      typeof FailedJobParamsSchema
+    >
 
     return reply.send(
       await this.adminImportsService.discardFailedJob(store, id, {
@@ -74,7 +79,7 @@ export class AdminImportsController {
   }
 
   async failedJobs(request: FastifyRequest, reply: FastifyReply) {
-    const { store } = FailedJobsQuerySchema.parse(request.query)
+    const { store } = request.query as z.output<typeof FailedJobsQuerySchema>
 
     return reply.send(await this.adminImportsService.failedJobs(store))
   }

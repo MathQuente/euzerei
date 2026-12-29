@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import {
   CatalogGameParamsSchema,
@@ -24,26 +25,30 @@ export class AdminCatalogController {
   }
 
   async search(request: FastifyRequest, reply: FastifyReply) {
-    const { q } = CatalogSearchQuerySchema.parse(request.query)
+    const { q } = request.query as z.output<typeof CatalogSearchQuerySchema>
 
     return reply.send(await this.adminCatalogService.search(q))
   }
 
   async game(request: FastifyRequest, reply: FastifyReply) {
-    const { igdbId } = CatalogGameParamsSchema.parse(request.params)
+    const { igdbId } = request.params as z.output<
+      typeof CatalogGameParamsSchema
+    >
 
     return reply.send(await this.adminCatalogService.game(igdbId))
   }
 
   async topAdded(request: FastifyRequest, reply: FastifyReply) {
-    const { days } = CatalogTopAddedQuerySchema.parse(request.query)
+    const { days } = request.query as z.output<
+      typeof CatalogTopAddedQuerySchema
+    >
 
     return reply.send(await this.adminCatalogService.topAdded(days))
   }
 
   async runJob(request: FastifyRequest, reply: FastifyReply) {
-    const { key } = CatalogJobParamsSchema.parse(request.params)
-    const { mode } = CatalogRunBodySchema.parse(request.body)
+    const { key } = request.params as z.output<typeof CatalogJobParamsSchema>
+    const { mode } = request.body as z.output<typeof CatalogRunBodySchema>
 
     return reply.status(202).send(
       await this.runs.start(key, mode, {

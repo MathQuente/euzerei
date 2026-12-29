@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { AuditListQuerySchema } from '../schemas/audit.schema'
 import { AuditQueryService } from '../services/audit-query.service'
@@ -6,7 +7,7 @@ export class AdminAuditController {
   constructor(private auditQueryService: AuditQueryService) {}
 
   async list(request: FastifyRequest, reply: FastifyReply) {
-    const query = AuditListQuerySchema.parse(request.query)
+    const query = request.query as z.output<typeof AuditListQuerySchema>
 
     return reply.send(await this.auditQueryService.list(query))
   }

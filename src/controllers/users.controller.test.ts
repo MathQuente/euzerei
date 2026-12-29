@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { FastifyReply, FastifyRequest } from 'fastify'
+import { QueryStringSchema } from '../schemas/user.schema'
 import { UserController } from './users.controller'
 import { UserService } from '../services/users.service'
 import { CacheRepository } from '../repositories/cache.repository'
@@ -135,7 +136,7 @@ describe('UserController.deleteUser', () => {
 })
 
 describe('UserController.getAllUserGames', () => {
-  function ownerRequest(query: Record<string, string>) {
+  function ownerRequest(query: object) {
     return {
       query,
       user: { userId: 'user-1' },
@@ -154,7 +155,12 @@ describe('UserController.getAllUserGames', () => {
     } as unknown as UserService)
 
     await controller.getAllUserGames(
-      ownerRequest({ filter: 'QUEUE', platforms: 'PLAYSTATION,XBOX' }),
+      ownerRequest(
+        QueryStringSchema.parse({
+          filter: 'QUEUE',
+          platforms: 'PLAYSTATION,XBOX'
+        })
+      ),
       fakeReply()
     )
 
@@ -204,7 +210,11 @@ describe('UserController.getPublicUserGames', () => {
     await controller.getPublicUserGames(
       {
         params: { userId: '3f1c2e0a-9b4d-4c61-8a57-2d0f7a1b9e44' },
-        query: { filter: 'PLAYED', pageIndex: '2', query: 'zelda' }
+        query: QueryStringSchema.parse({
+          filter: 'PLAYED',
+          pageIndex: '2',
+          query: 'zelda'
+        })
       } as unknown as FastifyRequest,
       fakeReply()
     )

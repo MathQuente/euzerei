@@ -25,7 +25,6 @@ const publicWhere = {
   items: { some: {} }
 } as const
 
-/** Trava a lista do dono até o fim da transação; `null` se não for dele. */
 async function lockList(
   tx: Prisma.TransactionClient,
   listId: string,
@@ -39,7 +38,6 @@ async function lockList(
 }
 
 export class ListRepository {
-  /** `null` quando o usuário já está no limite de listas. */
   async create(userId: string, data: ListData) {
     return prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`

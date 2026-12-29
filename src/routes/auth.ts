@@ -18,6 +18,19 @@ import {
   saveOAuthState
 } from '../utils/oauth-state'
 import { buildDiscordAuthUrl, buildGoogleAuthUrl } from '../utils/oauth-urls'
+import {
+  RegisterBodySchema,
+  VerifyEmailBodySchema,
+  LoginBodySchema,
+  ForgotPasswordBodySchema,
+  ResetPasswordBodySchema,
+  ResetTokenBodySchema,
+  ChangePasswordBodySchema,
+  EmailChangeBodySchema,
+  ConfirmEmailChangeBodySchema,
+  OAuthStartQuerySchema,
+  OAuthCallbackQuerySchema
+} from '../schemas/auth.schema'
 const OAUTH_STATE_COOKIE = 'oauth_state'
 
 function setOAuthStateCookie(reply: FastifyReply, state: string) {
@@ -58,6 +71,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/register',
     {
+      schema: { body: RegisterBodySchema },
       config: {
         rateLimit: {
           max: 5,
@@ -71,6 +85,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/register/confirm',
     {
+      schema: { body: VerifyEmailBodySchema },
       config: {
         rateLimit: {
           max: 10,
@@ -84,6 +99,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/login',
     {
+      schema: { body: LoginBodySchema },
       config: {
         rateLimit: {
           max: 3,
@@ -97,6 +113,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/forgot-password',
     {
+      schema: { body: ForgotPasswordBodySchema },
       config: {
         rateLimit: {
           max: 3,
@@ -110,6 +127,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/reset-password',
     {
+      schema: { body: ResetPasswordBodySchema },
       config: {
         rateLimit: {
           max: 5,
@@ -123,6 +141,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/reset-password/validate',
     {
+      schema: { body: ResetTokenBodySchema },
       config: {
         rateLimit: {
           max: 10,
@@ -136,6 +155,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/verify-email',
     {
+      schema: { body: VerifyEmailBodySchema },
       config: {
         rateLimit: {
           max: 10,
@@ -149,7 +169,8 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().put(
     '/password',
     {
-      preHandler: [app.authenticate],
+      schema: { body: ChangePasswordBodySchema },
+      preValidation: [app.authenticate],
       config: {
         rateLimit: {
           max: 10,
@@ -163,7 +184,8 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/email-change',
     {
-      preHandler: [app.authenticate],
+      schema: { body: EmailChangeBodySchema },
+      preValidation: [app.authenticate],
       config: {
         rateLimit: {
           max: 10,
@@ -177,7 +199,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/email-change/resend',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: {
         rateLimit: {
           max: 6,
@@ -191,7 +213,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().delete(
     '/email-change',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: {
         rateLimit: {
           max: 20,
@@ -205,6 +227,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/email-change/confirm',
     {
+      schema: { body: ConfirmEmailChangeBodySchema },
       config: {
         rateLimit: {
           max: 10,
@@ -218,7 +241,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
     '/resend-verification',
     {
-      preHandler: [app.authenticate],
+      preValidation: [app.authenticate],
       config: {
         rateLimit: {
           max: 3,
@@ -257,7 +280,7 @@ export async function authRoutes(app: FastifyInstance) {
     app.withTypeProvider<ZodTypeProvider>().post(
       `/${provider}/link`,
       {
-        preHandler: [app.authenticate],
+        preValidation: [app.authenticate],
         config: { rateLimit: { max: 10, timeWindow: '1 hour' } }
       },
       async (request, reply) => {
@@ -283,7 +306,7 @@ export async function authRoutes(app: FastifyInstance) {
     app.withTypeProvider<ZodTypeProvider>().delete(
       `/${provider}/link`,
       {
-        preHandler: [app.authenticate],
+        preValidation: [app.authenticate],
         schema: {
           body: z
             .object({ currentPassword: z.string().max(200).optional() })
@@ -335,44 +358,51 @@ export async function authRoutes(app: FastifyInstance) {
       authController.logoutHandler(request, reply)
     )
 
-  app.get('/google', async (request, reply) => {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const oauth2 = (app as any).googleOAuth2
+  app.get(
+    '/google',
+    { schema: { querystring: OAuthStartQuerySchema } },
+    async (request, reply) => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const oauth2 = (app as any).googleOAuth2
 
-      if (!oauth2) {
-        console.error('❌ OAuth2 plugin não encontrado!')
+        if (!oauth2) {
+          console.error('❌ OAuth2 plugin não encontrado!')
+          return sendProblem(reply, 500, {
+            message: 'OAuth2 not configured',
+            error: 'OAuth2 not configured'
+          })
+        }
+
+        const state = crypto.randomBytes(16).toString('hex')
+        await saveOAuthState(
+          cacheRepository,
+          state,
+          parseAcceptedTerms(
+            (request.query as { acceptedTerms?: unknown }).acceptedTerms
+          )
+        )
+        setOAuthStateCookie(reply, state)
+
+        const authUrl = buildGoogleAuthUrl(state)
+
+        return reply.redirect(authUrl)
+      } catch (error) {
+        console.error('Erro ao iniciar OAuth:', error)
         return sendProblem(reply, 500, {
-          message: 'OAuth2 not configured',
-          error: 'OAuth2 not configured'
+          message: 'Failed to start OAuth flow',
+          error: 'Failed to start OAuth flow'
         })
       }
-
-      const state = crypto.randomBytes(16).toString('hex')
-      await saveOAuthState(
-        cacheRepository,
-        state,
-        parseAcceptedTerms(
-          (request.query as { acceptedTerms?: unknown }).acceptedTerms
-        )
-      )
-      setOAuthStateCookie(reply, state)
-
-      const authUrl = buildGoogleAuthUrl(state)
-
-      return reply.redirect(authUrl)
-    } catch (error) {
-      console.error('Erro ao iniciar OAuth:', error)
-      return sendProblem(reply, 500, {
-        message: 'Failed to start OAuth flow',
-        error: 'Failed to start OAuth flow'
-      })
     }
-  })
+  )
 
   app.get(
     '/google/callback',
-    { preHandler: [app.tryAuthenticate] },
+    {
+      schema: { querystring: OAuthCallbackQuerySchema },
+      preValidation: [app.tryAuthenticate]
+    },
     async (request, reply) => {
       const query = request.query as {
         state?: string
@@ -434,44 +464,51 @@ export async function authRoutes(app: FastifyInstance) {
     }
   )
 
-  app.get('/discord', async (request, reply) => {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const oauth2 = (app as any).discordOAuth2
+  app.get(
+    '/discord',
+    { schema: { querystring: OAuthStartQuerySchema } },
+    async (request, reply) => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const oauth2 = (app as any).discordOAuth2
 
-      if (!oauth2) {
-        console.error('❌ OAuth2 plugin não encontrado!')
+        if (!oauth2) {
+          console.error('❌ OAuth2 plugin não encontrado!')
+          return sendProblem(reply, 500, {
+            message: 'OAuth2 not configured',
+            error: 'OAuth2 not configured'
+          })
+        }
+
+        const state = crypto.randomBytes(16).toString('hex')
+        await saveOAuthState(
+          cacheRepository,
+          state,
+          parseAcceptedTerms(
+            (request.query as { acceptedTerms?: unknown }).acceptedTerms
+          )
+        )
+        setOAuthStateCookie(reply, state)
+
+        const authUrl = buildDiscordAuthUrl(state)
+
+        return reply.redirect(authUrl)
+      } catch (error) {
+        console.error('Erro ao iniciar OAuth:', error)
         return sendProblem(reply, 500, {
-          message: 'OAuth2 not configured',
-          error: 'OAuth2 not configured'
+          message: 'Failed to start OAuth flow',
+          error: 'Failed to start OAuth flow'
         })
       }
-
-      const state = crypto.randomBytes(16).toString('hex')
-      await saveOAuthState(
-        cacheRepository,
-        state,
-        parseAcceptedTerms(
-          (request.query as { acceptedTerms?: unknown }).acceptedTerms
-        )
-      )
-      setOAuthStateCookie(reply, state)
-
-      const authUrl = buildDiscordAuthUrl(state)
-
-      return reply.redirect(authUrl)
-    } catch (error) {
-      console.error('Erro ao iniciar OAuth:', error)
-      return sendProblem(reply, 500, {
-        message: 'Failed to start OAuth flow',
-        error: 'Failed to start OAuth flow'
-      })
     }
-  })
+  )
 
   app.get(
     '/discord/callback',
-    { preHandler: [app.tryAuthenticate] },
+    {
+      schema: { querystring: OAuthCallbackQuerySchema },
+      preValidation: [app.tryAuthenticate]
+    },
     async (request, reply) => {
       const query = request.query as {
         state?: string
