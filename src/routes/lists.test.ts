@@ -19,6 +19,7 @@ import { errorHandler } from '../error-handler'
 import { Jwt } from '../jwt'
 import { ListRepository } from '../repositories/list.repository'
 import { UserRepository } from '../repositories/users.repository'
+import { GameCacheService } from '../services/game-cache.service'
 import { listRoutes } from './lists'
 
 const OWNER = '0b8f6f0e-1111-4222-8333-944455556666'
@@ -245,6 +246,20 @@ describe('list routes', () => {
       expect(ListRepository.prototype.findGames).not.toHaveBeenCalled()
     }
   )
+
+  it('stops looking up games after the first unknown one', async () => {
+    vi.mocked(ListRepository.prototype.findGames).mockResolvedValue([])
+    const lookup = vi
+      .spyOn(GameCacheService.prototype, 'ensureCached')
+      .mockResolvedValue(false)
+    const items = Array.from({ length: 200 }, (_, i) => ({
+      igdbId: i + 1,
+      note: null
+    }))
+
+    expect((await put(body({ items }))).statusCode).toBe(404)
+    expect(lookup).toHaveBeenCalledTimes(4)
+  })
 
   it('lists only public lists on a profile and all of them for the owner', async () => {
     vi.spyOn(UserRepository.prototype, 'findUserById').mockResolvedValue({
